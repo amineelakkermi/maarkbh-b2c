@@ -1,0 +1,733 @@
+{
+  "info": {
+    "_postman_id": "maarkbh-b2c-collection-001",
+    "name": "Maarkbh B2C",
+    "description": "Customer API for **Maarkbh.B2C.API** (separate host from office).\n\n**Import:** `b2c.postman_collection.json` + `b2c.postman_environment.json`, then select **Maarkbh B2C Local**.\n\n**Register (first account):** Upload license (optional) → Register → Verify OTP → GET me.\n**Login (existing only):** Send OTP → Verify. Unknown mobile → `B2C.NotRegistered`.\n\n**OTP channels:** call `GET /api/auth/otp/channels` first. Super Admin sets platform mode (`SmsOnly` / `WhatsAppOnly` / `CustomerChoice`) on office host. Disabled channel → `B2C.OtpChannelDisabled`. If this B2C host has no WhatsApp provider, `CustomerChoice` is served as SMS only and `WhatsAppOnly` returns `B2C.WhatsAppNotConfigured`. A failed provider send does not count toward the resend limit.\n\n**WhatsApp:** platform provider `Integrations:WhatsApp:Provider=Meta` (Cloud API) — secrets via user-secrets/env only (`PhoneNumberId`, `AccessToken`, approved auth template).\n\n**Testing mode:** Super Admin `PUT /api/admin/b2c/otp-channels` `{ testingMode: true }` on office host (Master `b2c_otp_channel_settings`) → otp `1111`, **both** SMS and WhatsApp sends skipped. Not controlled by appsettings.\n\n**Rule:** update this collection on every new/changed B2C API (`postman-api-sync`).\n\n**Locations (Week 2):** `POST /api/locations/suggest` — Place_Type typeahead from Master (no Google on B2C).\n\n**Vehicles / Offices (Week 3):** anonymous search/detail/office cars — folders Vehicles + Offices.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const url = (pm.request.url && pm.request.url.toString()) || '';",
+          "const needsAuth = /\\/api\\/me(\\b|\\/|\\?|$)/i.test(url);",
+          "if (needsAuth) {",
+          "  const token = pm.environment.get('accessToken') || pm.collectionVariables.get('accessToken');",
+          "  if (!token) {",
+          "    throw new Error('No accessToken. Run Login → Verify OTP (or Session → Refresh) first.');",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://139.59.140.232:81"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    },
+    {
+      "key": "accountId",
+      "value": ""
+    },
+    {
+      "key": "warehouseCustomerId",
+      "value": ""
+    },
+    {
+      "key": "isProfileComplete",
+      "value": ""
+    },
+    {
+      "key": "tenantId",
+      "value": "1"
+    },
+    {
+      "key": "vehicleId",
+      "value": "1"
+    },
+    {
+      "key": "branchId",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "description": "Host liveness — no auth. Use before Login when checking the B2C site is up.",
+      "item": [
+        {
+          "name": "GET health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Health is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health",
+            "description": "`GET /health` — anonymous health check for Maarkbh.B2C.API."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Locations",
+      "description": "Week 2 — Master place suggest (Place_Type). Anonymous + rate limited. No Google from this host. Data filled when office branches save lat/lng.",
+      "item": [
+        {
+          "name": "POST locations suggest",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Suggest returns 2xx or 422', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 422, 429]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"q\": \"رياض\",\n  \"limit\": 10,\n  \"parentPlaceId\": null,\n  \"placeTypes\": null\n}"
+            },
+            "url": "{{baseUrl}}/api/locations/suggest",
+            "description": "`POST /api/locations/suggest` — anonymous.\n\n**Place_Type** JSON: `placeType` on items (`City`|`Governorate`|`Region`|`Country`); optional filter `placeTypes`.\n\n`parentPlaceId` after choosing a country returns cities under that country.\n\nEmpty `items` is success (no pinned branches yet). Rate limit → 429 `B2C.RateLimited`.\n\nDoes **not** call Google."
+          },
+          "response": []
+        },
+        {
+          "name": "POST locations suggest (country cities)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"q\": null,\n  \"limit\": 20,\n  \"parentPlaceId\": 1,\n  \"placeTypes\": [\"City\"]\n}"
+            },
+            "url": "{{baseUrl}}/api/locations/suggest",
+            "description": "Drill-down: set `parentPlaceId` to a Country `placeId` from a prior suggest. Returns City Place_Type rows only."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Vehicles",
+      "description": "Week 3 — anonymous car search / detail. Rate limited (vehicles_search / vehicles_read). No plate/VIN.",
+      "item": [
+        {
+          "name": "POST vehicles search",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Search returns 2xx/422/429', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 422, 429]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"placeId\": 10,\n  \"placeType\": \"City\",\n  \"lat\": null,\n  \"lng\": null,\n  \"returnPlaceId\": null,\n  \"pickupAt\": \"2026-12-01T10:00:00+03:00\",\n  \"returnAt\": \"2026-12-05T10:00:00+03:00\",\n  \"minDailyRate\": null,\n  \"maxDailyRate\": null,\n  \"transmission\": null,\n  \"seats\": null,\n  \"category\": null,\n  \"sort\": \"nearest\",\n  \"pageNumber\": 1,\n  \"pageSize\": 20\n}"
+            },
+            "url": "{{baseUrl}}/api/vehicles/search",
+            "description": "POST /api/vehicles/search — model groups. placeId+placeType OR lat+lng. Dates required (ISO-8601 with offset preferred)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET vehicle detail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Detail returns 2xx/404/429', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 404, 429]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/vehicles/{{tenantId}}/{{vehicleId}}?pickupAt=2026-12-01T10:00:00%2B03:00&returnAt=2026-12-05T10:00:00%2B03:00",
+            "description": "GET /api/vehicles/{tenantId}/{vehicleId} — public listing; optional pickupAt/returnAt → isAvailableForDates."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Offices",
+      "description": "Week 3 — office vehicle list for dates. Anonymous + rate limited.",
+      "item": [
+        {
+          "name": "GET office vehicles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Office vehicles returns 2xx/400/429', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 422, 429]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/offices/{{tenantId}}/{{branchId}}/vehicles?pickupAt=2026-12-01T10:00:00%2B03:00&returnAt=2026-12-05T10:00:00%2B03:00&pageNumber=1&pageSize=20",
+            "description": "GET /api/offices/{tenantId}/{branchId}/vehicles — paged free vehicles for date window."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Login",
+      "description": "Existing-account login only. Unknown mobile → B2C.NotRegistered (go to Register). Call Get OTP channels before Send when building the channel picker.",
+      "item": [
+        {
+          "name": "0. Get OTP channels",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('OTP channels returns 2xx', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "try {",
+                  "  const data = (pm.response.json().data || pm.response.json());",
+                  "  if (data.mode != null) pm.environment.set('otpChannelMode', String(data.mode));",
+                  "  if (data.allowCustomerChoice != null) pm.environment.set('otpAllowCustomerChoice', String(data.allowCustomerChoice));",
+                  "} catch (e) { /* non-JSON */ }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/otp/channels",
+            "description": "`GET /api/auth/otp/channels` — anonymous bootstrap. Returns `{ mode, channels, allowCustomerChoice }`. Hide channel picker unless `allowCustomerChoice`."
+          },
+          "response": []
+        },
+        {
+          "name": "1. Send OTP",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('OTP send returns 2xx', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "try {",
+                  "  const json = pm.response.json();",
+                  "  const data = json.data || json;",
+                  "  if (data.expiresInSeconds != null) {",
+                  "    pm.environment.set('otpExpiresInSeconds', String(data.expiresInSeconds));",
+                  "    pm.collectionVariables.set('otpExpiresInSeconds', String(data.expiresInSeconds));",
+                  "  }",
+                  "} catch (e) { /* non-JSON */ }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mobile\": \"{{mobile}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/otp/send",
+            "description": "`POST /api/auth/otp/send` — `{ mobile }` only. The server picks SMS or WhatsApp from the cached admin channel settings. Requires an existing account. Else `B2C.NotRegistered`. A code that has not expired is not sent again; the response `expiresInSeconds` is the time left on that code. After 10 issued codes for that mobile since midnight in Saudi Arabia, the response is `B2C.OtpDailyLimit`. Never creates an account. TestingMode stores `1111` and skips SMS and WhatsApp."
+          },
+          "response": []
+        },
+        {
+          "name": "2. Verify OTP",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('OTP verify returns 2xx', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "function saveToken(envKey, value) {",
+                  "  if (!value) return;",
+                  "  pm.environment.set(envKey, value);",
+                  "  pm.collectionVariables.set(envKey, value);",
+                  "}",
+                  "try {",
+                  "  const json = pm.response.json();",
+                  "  const data = json.data || json;",
+                  "  saveToken('accessToken', data.accessToken || data.access_token);",
+                  "  saveToken('refreshToken', data.refreshToken || data.refresh_token);",
+                  "  if (data.accountId != null) {",
+                  "    saveToken('accountId', String(data.accountId));",
+                  "  }",
+                  "  if (data.isProfileComplete != null) {",
+                  "    saveToken('isProfileComplete', String(data.isProfileComplete));",
+                  "  }",
+                  "  if (data.accessExpiresAt) pm.environment.set('accessExpiresAt', String(data.accessExpiresAt));",
+                  "  if (data.refreshExpiresAt) pm.environment.set('refreshExpiresAt', String(data.refreshExpiresAt));",
+                  "} catch (e) { /* non-JSON */ }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mobile\": \"{{mobile}}\",\n  \"code\": \"{{otp}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/otp/verify",
+            "description": "`POST /api/auth/otp/verify` — anonymous + rate limited.\n\nTesting mode: set environment `otp` to `1111`.\n\n**Auto-saves** on success: `accessToken`, `refreshToken`, `accountId`, `isProfileComplete`, expiry timestamps (supports camelCase or snake_case, with or without `data` envelope)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Register",
+      "description": "Create-account screen: details first, then OTP. Only path that creates b2c_customer_accounts.",
+      "item": [
+        {
+          "name": "1. Upload license (optional)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('License upload 2xx', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "try {",
+                  "  const data = (pm.response.json().data || pm.response.json());",
+                  "  if (data.licenseAttachmentId != null) {",
+                  "    pm.environment.set('licenseAttachmentId', String(data.licenseAttachmentId));",
+                  "    pm.collectionVariables.set('licenseAttachmentId', String(data.licenseAttachmentId));",
+                  "  }",
+                  "} catch (e) {}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "",
+                  "description": "JPEG/PNG/WebP license image (max 5 MB)"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/auth/register/license",
+            "description": "Multipart license → `licenseAttachmentId` (TTL ~30 min). Pass into Register body."
+          },
+          "response": []
+        },
+        {
+          "name": "2. Register (send OTP)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Register returns 2xx', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "try {",
+                  "  const data = (pm.response.json().data || pm.response.json());",
+                  "  if (data.expiresInSeconds != null) pm.environment.set('otpExpiresInSeconds', String(data.expiresInSeconds));",
+                  "} catch (e) {}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mobile\": \"{{mobile}}\",\n  \"identityType\": \"{{identityType}}\",\n  \"idNumber\": \"{{idNumber}}\",\n  \"firstName\": \"{{firstName}}\",\n  \"lastName\": \"{{lastName}}\",\n  \"fullNameEn\": \"{{fullNameEn}}\",\n  \"birthDate\": \"{{birthDate}}\",\n  \"hijriBirthDate\": null,\n  \"email\": null,\n  \"nationalityName\": null,\n  \"passportNumber\": null,\n  \"identityExpiryDate\": null,\n  \"licenseExpiryDate\": \"{{licenseExpiryDate}}\",\n  \"licenseNumber\": null,\n  \"licenseAttachmentId\": {{licenseAttachmentIdOrNull}}\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "Stores registration draft + sends OTP. No `channel` field: the server picks SMS or WhatsApp from the cached admin settings. No account until Verify. Already registered → `B2C.MobileAlreadyRegistered`. TestingMode stores `1111` and skips the provider."
+          },
+          "response": []
+        },
+        {
+          "name": "3. Verify OTP (apply draft)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Verify returns 2xx', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "function saveToken(k,v){ if(v===undefined||v===null||v==='') return; pm.environment.set(k,String(v)); pm.collectionVariables.set(k,String(v)); }",
+                  "try {",
+                  "  const data = (pm.response.json().data || pm.response.json());",
+                  "  saveToken('accessToken', data.accessToken || data.access_token);",
+                  "  saveToken('refreshToken', data.refreshToken || data.refresh_token);",
+                  "  if (data.accountId != null) saveToken('accountId', data.accountId);",
+                  "  if (data.isProfileComplete != null) saveToken('isProfileComplete', data.isProfileComplete);",
+                  "} catch (e) {}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mobile\": \"{{mobile}}\",\n  \"code\": \"{{otp}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/otp/verify",
+            "description": "With draft: creates account + warehouse link/reuse + `isProfileComplete=true`. Without draft: existing account only."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Session",
+      "description": "Keep the customer session alive without re-entering OTP. Call after access token expiry (~30 min).",
+      "item": [
+        {
+          "name": "Refresh tokens",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refresh returns 2xx', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "function saveToken(envKey, value) {",
+                  "  if (!value) return;",
+                  "  pm.environment.set(envKey, value);",
+                  "  pm.collectionVariables.set(envKey, value);",
+                  "}",
+                  "try {",
+                  "  const json = pm.response.json();",
+                  "  const data = json.data || json;",
+                  "  saveToken('accessToken', data.accessToken || data.access_token);",
+                  "  saveToken('refreshToken', data.refreshToken || data.refresh_token);",
+                  "  if (data.accountId != null) saveToken('accountId', String(data.accountId));",
+                  "  if (data.isProfileComplete != null) saveToken('isProfileComplete', String(data.isProfileComplete));",
+                  "  if (data.accessExpiresAt) pm.environment.set('accessExpiresAt', String(data.accessExpiresAt));",
+                  "  if (data.refreshExpiresAt) pm.environment.set('refreshExpiresAt', String(data.refreshExpiresAt));",
+                  "} catch (e) { /* non-JSON */ }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/refresh",
+            "description": "`POST /api/auth/refresh` — no Bearer. Body uses `{{refreshToken}}` from Verify OTP.\n\n**Auto-saves** rotated `accessToken` / `refreshToken` (and account flags when returned)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Profile",
+      "description": "Frontend profile / account screens (`/api/me`). Requires customer JWT from Login → Verify OTP.\n\nCollection Bearer uses `{{accessToken}}`. Completing identity on PUT links or creates-once a `warehouse_customers` row.",
+      "item": [
+        {
+          "name": "GET my profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('GET me returns 2xx', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "function saveToken(envKey, value) {",
+                  "  if (value === undefined || value === null || value === '') return;",
+                  "  pm.environment.set(envKey, String(value));",
+                  "  pm.collectionVariables.set(envKey, String(value));",
+                  "}",
+                  "try {",
+                  "  const json = pm.response.json();",
+                  "  const data = json.data || json;",
+                  "  if (data.accountId != null) saveToken('accountId', data.accountId);",
+                  "  if (data.warehouseCustomerId != null) saveToken('warehouseCustomerId', data.warehouseCustomerId);",
+                  "  if (data.isProfileComplete != null) saveToken('isProfileComplete', data.isProfileComplete);",
+                  "  if (data.mobileE164) pm.environment.set('mobileE164', data.mobileE164);",
+                  "} catch (e) { /* non-JSON */ }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/me",
+            "description": "`GET /api/me` — Bearer customer JWT.\n\nReturns account mobile + linked warehouse profile fields when `warehouseCustomerId` is set.\n\n**Auto-saves:** `accountId`, `warehouseCustomerId`, `isProfileComplete`, `mobileE164`."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT update profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('PUT me returns 2xx', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "function saveToken(envKey, value) {",
+                  "  if (value === undefined || value === null || value === '') return;",
+                  "  pm.environment.set(envKey, String(value));",
+                  "  pm.collectionVariables.set(envKey, String(value));",
+                  "}",
+                  "try {",
+                  "  const json = pm.response.json();",
+                  "  const data = json.data || json;",
+                  "  if (data.accountId != null) saveToken('accountId', data.accountId);",
+                  "  if (data.warehouseCustomerId != null) saveToken('warehouseCustomerId', data.warehouseCustomerId);",
+                  "  if (data.isProfileComplete != null) saveToken('isProfileComplete', data.isProfileComplete);",
+                  "} catch (e) { /* non-JSON */ }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identityType\": \"{{identityType}}\",\n  \"idNumber\": \"{{idNumber}}\",\n  \"fullNameAr\": \"{{fullNameAr}}\",\n  \"fullNameEn\": \"{{fullNameEn}}\",\n  \"email\": \"{{email}}\",\n  \"address\": \"{{address}}\",\n  \"birthDate\": \"{{birthDate}}\",\n  \"isHijriBirthDate\": {{isHijriBirthDate}},\n  \"passportNumber\": \"{{passportNumber}}\",\n  \"licenseNumber\": \"{{licenseNumber}}\",\n  \"licenseExpiryDate\": \"{{licenseExpiryDate}}\",\n  \"licenseIssuePlace\": \"{{licenseIssuePlace}}\",\n  \"identityExpiryDate\": \"{{identityExpiryDate}}\",\n  \"nationalityName\": \"{{nationalityName}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/me",
+            "description": "`PUT /api/me` — Bearer customer JWT.\n\nRequired for profile completion: `identityType`, `idNumber`, `fullNameAr`. Optional fields may be empty strings / null — clear unused env vars or set nulls in the body as needed.\n\nCompleting identity links or creates-once a `warehouse_customers` row and sets `warehouseCustomerId` on the B2C account.\n\n**Auto-saves:** `accountId`, `warehouseCustomerId`, `isProfileComplete`."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

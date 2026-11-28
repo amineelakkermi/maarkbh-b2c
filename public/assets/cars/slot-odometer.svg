@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1f2e"/><stop offset="1" stop-color="#0c0e17"/></linearGradient>
+    <radialGradient id="face" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#232838"/><stop offset="1" stop-color="#0f121b"/></radialGradient>
+    <linearGradient id="bezel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a6075"/><stop offset="1" stop-color="#262a38"/></linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <rect x="40" y="70" width="720" height="460" rx="60" fill="#12151f" stroke="#2c3144" stroke-width="3"/>
+  <!-- speedometer -->
+  <circle cx="270" cy="300" r="170" fill="url(#bezel)"/>
+  <circle cx="270" cy="300" r="156" fill="url(#face)"/>
+  <g stroke="#cfd5e6" stroke-width="3" stroke-linecap="round">
+    <path d="M270 160v22M270 160v22" transform="rotate(-120 270 300)"/><path d="M270 160v22" transform="rotate(-90 270 300)"/><path d="M270 160v22" transform="rotate(-60 270 300)"/><path d="M270 160v22" transform="rotate(-30 270 300)"/><path d="M270 160v22"/><path d="M270 160v22" transform="rotate(30 270 300)"/><path d="M270 160v22" transform="rotate(60 270 300)"/><path d="M270 160v22" transform="rotate(90 270 300)"/><path d="M270 160v22" transform="rotate(120 270 300)"/>
+  </g>
+  <g stroke="#7e87a3" stroke-width="2"><path d="M270 162v12" transform="rotate(-105 270 300)"/><path d="M270 162v12" transform="rotate(-75 270 300)"/><path d="M270 162v12" transform="rotate(-45 270 300)"/><path d="M270 162v12" transform="rotate(-15 270 300)"/><path d="M270 162v12" transform="rotate(15 270 300)"/><path d="M270 162v12" transform="rotate(45 270 300)"/><path d="M270 162v12" transform="rotate(75 270 300)"/><path d="M270 162v12" transform="rotate(105 270 300)"/></g>
+  <g fill="#cfd5e6" font-family="Arial, sans-serif" font-size="20" text-anchor="middle">
+    <text x="178" y="378">0</text><text x="170" y="320">40</text><text x="192" y="250">80</text><text x="270" y="222">120</text><text x="348" y="250">160</text><text x="370" y="320">200</text><text x="362" y="378">240</text>
+  </g>
+  <path d="M270 300L330 232" stroke="#ff5a4d" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="270" cy="300" r="14" fill="#e5e8f2"/>
+  <text x="270" y="350" fill="#7e87a3" font-family="Arial, sans-serif" font-size="18" text-anchor="middle">km/h</text>
+  <!-- digital odometer -->
+  <rect x="190" y="388" width="160" height="42" rx="8" fill="#05070c" stroke="#2c3144" stroke-width="2"/>
+  <text x="270" y="419" fill="#7be0b8" font-family="'Courier New', monospace" font-size="28" font-weight="bold" text-anchor="middle">47,820</text>
+  <text x="270" y="452" fill="#7e87a3" font-family="Arial, sans-serif" font-size="16" text-anchor="middle">ODO km</text>
+  <!-- fuel gauge -->
+  <circle cx="590" cy="300" r="120" fill="url(#bezel)"/>
+  <circle cx="590" cy="300" r="108" fill="url(#face)"/>
+  <path d="M510 300a80 80 0 0 1 160 0" fill="none" stroke="#2c3144" stroke-width="14" stroke-linecap="round"/>
+  <path d="M510 300a80 80 0 0 1 120 -69" fill="none" stroke="#7be0b8" stroke-width="14" stroke-linecap="round"/>
+  <text x="520" y="338" fill="#cfd5e6" font-family="Arial, sans-serif" font-size="24" font-weight="bold" text-anchor="middle">E</text>
+  <text x="660" y="338" fill="#cfd5e6" font-family="Arial, sans-serif" font-size="24" font-weight="bold" text-anchor="middle">F</text>
+  <path d="M590 300L636 252" stroke="#ff5a4d" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="590" cy="300" r="11" fill="#e5e8f2"/>
+  <!-- fuel pump -->
+  <g transform="translate(570 348)" fill="#cfd5e6"><rect x="0" y="0" width="26" height="36" rx="4"/><rect x="5" y="6" width="16" height="10" fill="#12151f"/><path d="M30 8l12 8v18a4 4 0 0 1-8 0V20" fill="none" stroke="#cfd5e6" stroke-width="4"/></g>
+</svg>

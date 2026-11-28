@@ -1,0 +1,3567 @@
+@import "tailwindcss";
+
+/* ============================================================
+   Maarkbh — Design System Tokens
+   Single source of truth for all visual properties.
+   ============================================================ */
+
+/* ---------- Web Fonts ---------------------------------------- */
+@font-face {
+  font-family: "Madani Arabic";
+  src: url("/fonts/Madani%20Arabic%20Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Madani Arabic";
+  src: url("/fonts/Madani%20Arabic%20Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Madani Arabic";
+  src: url("/fonts/Madani%20Arabic%20Semi%20Bold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Madani Arabic";
+  src: url("/fonts/Madani%20Arabic%20Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ---------- Tailwind v4 Theme Tokens ------------------------- */
+@theme inline {
+  /* Colors — Brand (proxied to CSS variables to support runtime overrides) */
+  --color-mk-blue-50: var(--blue-50);
+  --color-mk-blue-100: var(--blue-100);
+  --color-mk-blue-500: var(--blue-500);
+  --color-mk-blue-600: var(--blue-600);
+  --color-mk-blue-700: var(--blue-700);
+  --color-mk-blue-surface: var(--blue-surface);
+
+  --color-mk-violet-50: var(--violet-50);
+  --color-mk-violet-100: var(--violet-100);
+  --color-mk-violet-surface: var(--violet-surface);
+  --color-mk-violet-500: var(--violet-500);
+  --color-mk-violet-600: var(--violet-600);
+
+  --color-mk-mint-50: var(--mint-50);
+  --color-mk-mint-100: var(--mint-100);
+  --color-mk-mint-surface: var(--mint-surface);
+  --color-mk-mint-500: var(--mint-500);
+  --color-mk-mint-600: var(--mint-600);
+  --color-mk-mint-700: var(--mint-700);
+
+  --color-mk-gradient-start: var(--gradient-brand-start);
+  --color-mk-gradient-end: var(--gradient-brand-end);
+
+  --color-mk-midnight: var(--midnight);
+  --color-mk-navy: var(--navy);
+  --color-mk-white: var(--white);
+
+  /* Colors — Ink scale (proxied to CSS variables to support runtime overrides) */
+  --color-mk-ink-900: var(--ink-900);
+  --color-mk-ink-800: var(--ink-800);
+  --color-mk-ink-700: var(--ink-700);
+  --color-mk-ink-600: var(--ink-600);
+  --color-mk-ink-500: var(--ink-500);
+  --color-mk-ink-400: var(--ink-400);
+  --color-mk-ink-300: var(--ink-300);
+  --color-mk-ink-200: var(--ink-200);
+  --color-mk-ink-100: var(--ink-100);
+  --color-mk-ink-50: var(--ink-50);
+
+  /* Colors — Semantic (base) */
+  --color-mk-success: var(--success);
+  --color-mk-warning: var(--warning);
+  --color-mk-danger: var(--danger);
+
+  /* Colors — Semantic light/dark pairs (proxied to CSS variables to support runtime overrides) */
+  --color-mk-success-50: var(--success-50);
+  --color-mk-success-100: var(--success-100);
+  --color-mk-success-surface: var(--success-surface);
+  --color-mk-success-600: var(--success-600);
+  --color-mk-success-700: var(--success-700);
+  --color-mk-warning-50: var(--warning-50);
+  --color-mk-warning-100: var(--warning-100);
+  --color-mk-warning-surface: var(--warning-surface);
+  --color-mk-warning-600: var(--warning-600);
+  --color-mk-warning-700: var(--warning-700);
+  --color-mk-danger-50: var(--danger-50);
+  --color-mk-danger-100: var(--danger-100);
+  --color-mk-danger-surface: var(--danger-surface);
+  --color-mk-danger-600: var(--danger-600);
+  --color-mk-danger-700: var(--danger-700);
+  --color-mk-violet-700: var(--violet-700);
+
+  /* Font families */
+  --font-display: "Madani Arabic", "Inter", system-ui, -apple-system, sans-serif;
+  --font-body: "Madani Arabic", "Inter", system-ui, -apple-system, sans-serif;
+  --font-arabic: "Madani Arabic", "Geeza Pro", "Tahoma", sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace;
+
+  /* ── Font Sizes — Semantic scale (Tailwind v4 --text-* consumed by utilities) ── */
+  --text-display-xl: 72px;
+  --text-display-lg: 56px;
+  --text-display: 44px;
+  --text-h1: 36px;
+  --text-h2: 28px;
+  --text-h3: 22px;
+  --text-h4: 20px;
+  --text-card-title: 18px;
+  --text-body-lg: 18px;
+  --text-body: 16px;
+  --text-body-sm: 14px;
+  --text-label: 13px;
+  --text-caption: 12px;
+  --text-overline: 11px;
+  --text-mono: 14px;
+
+  /* ── Font Sizes — Internal aliases (--fs-*) used in utility classes below ──
+     Line-heights are absolute px on a 4px grid (not unitless ratios). ── */
+  --fs-display-xl: 72px;
+  --lh-display-xl: 76px;
+  --fs-display-lg: 56px;
+  --lh-display-lg: 60px;
+  --fs-display: 44px;
+  --lh-display: 48px;
+  --fs-h1: 36px;
+  --lh-h1: 40px;
+  --fs-h2: 28px;
+  --lh-h2: 32px;
+  --fs-h3: 22px;
+  --lh-h3: 28px;
+  --fs-h4: 20px;
+  --lh-h4: 24px;
+  --fs-card-title: 18px;
+  --lh-card-title: 24px;
+  --fs-body-lg: 18px;
+  --lh-body-lg: 28px;
+  --fs-body: 16px;
+  --lh-body: 24px;
+  --fs-body-sm: 14px;
+  --lh-body-sm: 20px;
+  --fs-label: 13px;
+  --lh-label: 20px;
+  --fs-caption: 12px;
+  --lh-caption: 16px;
+  --fs-overline: 11px;
+  --lh-overline: 16px;
+  --fs-mono: 14px;
+  --lh-mono: 20px;
+
+  /* ── Font Weights ────────────────────────────────────────────────────────── */
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  /* ── Letter Spacing ──────────────────────────────────────────────────────── */
+  --tracking-tight: -0.02em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.04em;
+  --tracking-wider: 0.06em;
+  --tracking-widest: 0.08em;
+
+  /* ── Spacing — Semantic T-shirt scale ─────────────────────────────────────────────── */
+  /* Named --space-* (not --spacing-*) so these don't collide with Tailwind's own
+     reserved xs/sm/md/lg/xl/2xl/... keys, which back w-*, max-w-*, gap-*, p-*, etc.
+     Names and values mirror the Figma kit's `3. Spacing` collection (spacing-*). */
+  --space-none: 0px;
+  --space-xxs: 2px;
+  --space-xs: 4px;
+  --space-sm: 6px;
+  --space-md: 8px;
+  --space-lg: 12px;
+  --space-xl: 16px;
+  --space-2xl: 20px;
+  --space-3xl: 24px;
+  --space-4xl: 32px;
+  --space-5xl: 40px;
+  --space-6xl: 48px;
+  --space-7xl: 64px;
+  --space-8xl: 80px;
+  --space-9xl: 96px;
+  --space-10xl: 128px;
+  --space-11xl: 160px;
+
+  /* ── Control heights (Button sizes) ─────────────────────────────────────── */
+  --control-height-xs: 32px;
+  --control-height-sm: 36px;
+  --control-height-md: 40px;
+  --control-height-lg: 48px;
+  --control-height-xl: 56px;
+
+  /* ── Border width ────────────────────────────────────────────────────────── */
+  --border-width-sm: 1px;  /* Figma kit: border-width-sm */
+
+
+
+  /* ── Border Radius ───────────────────────────────────────────────────────── */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+  --radius-3xl: 28px;
+  --radius-pill: 999px;
+
+  /* ── Box Shadows ─────────────────────────────────────────────────────────── */
+  --shadow-card: 0 1px 3px rgba(15, 20, 48, 0.05);
+  --shadow-card-lift: 0 8px 20px -8px rgba(15, 20, 48, 0.12);
+  --shadow-xs: 0 1px 2px rgba(15, 20, 48, 0.06);
+  --shadow-sm: 0 2px 6px rgba(15, 20, 48, 0.08);
+  --shadow-md: 0 8px 24px rgba(15, 20, 48, 0.10);
+  --shadow-lg: 0 18px 48px rgba(15, 20, 48, 0.14);
+  --shadow-xl: 0 32px 80px rgba(15, 20, 48, 0.18);
+  --shadow-glow-blue: 0 12px 40px -8px rgba(65, 113, 226, 0.45);
+  --shadow-glow-mint: 0 12px 40px -8px rgba(105, 218, 209, 0.5);
+  --shadow-focus: 0 0 0 3px rgba(65, 113, 226, 0.20);
+  /* blue/20 focus ring */
+  --shadow-urgent: 0 1px 2px rgba(15, 20, 48, 0.04), inset 3px 0 0 var(--color-mk-danger);
+  --shadow-thumb: 0 1px 2px rgba(15, 20, 48, 0.20);
+  /* toggle thumb */
+
+  /* Semantic aliases — proxy to :root vars so dark-mode overrides apply */
+  --color-mk-fg: var(--fg);
+  --color-mk-fg-muted: var(--fg-muted);
+  --color-mk-fg-elevated: var(--fg-elevated);
+  --color-mk-fg-on-brand: var(--fg-on-brand);
+  --color-mk-fg-on-inverse: var(--fg-on-inverse);
+  --color-mk-bg: var(--bg);
+  --color-mk-bg-muted: var(--bg-muted);
+  --color-mk-bg-elevated: var(--bg-elevated);
+  --color-mk-border: var(--border);
+  --color-mk-border-strong: var(--border-strong);
+
+  /* Easing curves — --ease-standard is the one nearly every hover/interaction
+     transition app-wide rides (80+ call sites across Admin/Employee/b2b via
+     the ease-standard Tailwind utility); changed to the standard CSS
+     ease-in-out curve per feedback, so it doesn't need touching each site
+     individually — every hover/click/scroll transition picks it up at once. */
+  --ease-standard: ease-in-out;
+  --ease-emphasis: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+
+  /* ── Transition Durations ────────────────────────────────────────────────── */
+  --dur-instant: 80ms;
+  --dur-fast: 120ms;
+  --dur-base: 220ms;
+  --dur-slow: 360ms;
+  --dur-slower: 500ms;
+
+  /* Tailwind's duration-* utilities read --duration-*, not --dur-* — alias
+     them so classes like `duration-fast` actually generate a rule instead
+     of silently emitting nothing. */
+  --duration-instant: var(--dur-instant);
+  --duration-fast: var(--dur-fast);
+  --duration-base: var(--dur-base);
+  --duration-slow: var(--dur-slow);
+  --duration-slower: var(--dur-slower);
+
+  /* Bare `transition`, `transition-colors`, `transition-all`… utilities
+     (no explicit duration/ease) fall back to these, so every hover rides the
+     same 220ms ease-in-out as the explicit duration-base ease-standard ones
+     instead of Tailwind's stock 150ms curve. */
+  --default-transition-duration: var(--dur-base);
+  --default-transition-timing-function: var(--ease-standard);
+}
+
+/* ---------- CSS Variables (semantic aliases) ------------------ */
+:root {
+  --bg: #f4f5f7;
+  --bg-muted: #f4f5f7;
+  --bg-elevated: #FFFFFF;
+
+  --fg: #0F1430;
+  --fg-muted: #2D335A;
+  --fg-elevated: #6E738F;
+  --fg-on-brand: #FFFFFF;
+  --fg-on-inverse: #FFFFFF;
+
+  --border: #DEDFE6;
+  --border-strong: #BCBFCC;
+
+  /* Brand and layout colors (light mode)
+     Shade/tint roles — the same step means the same thing in every color
+     family (blue/mint/violet/success/warning/danger): 50 tiny accents,
+     100 borders (pairs with 700 text for a tonal chip), surface = tonal
+     background (blue only so far), 500 = default/primary solid fill,
+     600 = hover state for a 500 fill, 700 = tonal text (always paired
+     with a 100 background). Every real bg-{color}-50/100 + text-{color}-
+     500/600 tonal-chip call site in the app (blue, mint, violet, warning,
+     danger) was migrated to text-{color}-700, so the role is consistent
+     everywhere now — success already only used -700. Any remaining
+     -500/-600 usage left in the app (e.g. Button's own ghost/tonal
+     variants, or a bg-{color}-500/N alpha-overlay chip) is a different,
+     deliberate role, not paired with a solid 50/100 background. See the
+     design system's Colours section for the full breakdown + usage counts. */
+  --blue-50: #F1F5FE;
+  --blue-100: #E1E9FB;
+  --blue-500: #4171E2;
+  --blue-600: #2E59BF;
+  --blue-700: #1F3F95;
+  --blue-surface: #EEF3FC;
+
+  --violet-50: #F6EFFE;
+  --violet-100: #ECDFFB;
+  --violet-surface: #F0E5FC;
+  --violet-500: #7F43DD;
+  --violet-600: #6730BF;
+
+  --mint-50: #EBFBF9;
+  --mint-100: #DDF6F3;
+  --mint-surface: #E2F8F5;
+  --mint-500: #69DAD1;
+  --mint-600: #3FB6AC;
+  --mint-700: #2C9087;
+
+  /* Brand Gradient — sourced from the palette itself (--mint-500 → --blue-500),
+     not standalone hex, so it stays in sync with the brand colors and
+     brightens correctly in dark mode along with them. */
+  --gradient-brand-start: var(--mint-500);
+  --gradient-brand-end: var(--blue-500);
+  --gradient-brand: linear-gradient(90deg, var(--gradient-brand-start) 0%, var(--gradient-brand-end) 100%);
+  /* Same mint→blue pair at a 135deg diagonal — several hero/card surfaces
+     across the app were hand-writing this exact gradient string. */
+  --gradient-brand-diagonal: linear-gradient(135deg, var(--gradient-brand-start) 0%, var(--gradient-brand-end) 100%);
+  /* Radial variants — mint glows out from a point, fading to blue. Centered
+     for a symmetric badge/icon glow; corner-anchored for a decorative
+     background wash (matches the radial-gradient glows already hand-written
+     in b2b/page.tsx's hero sections). */
+  --gradient-brand-radial: radial-gradient(circle at center, var(--gradient-brand-start) 0%, var(--gradient-brand-end) 100%);
+  --gradient-brand-radial-corner: radial-gradient(circle at top left, var(--gradient-brand-start) 0%, var(--gradient-brand-end) 100%);
+  /* Hero background — 3-stop violet → blue → mint diagonal, for a full-bleed
+     brand moment behind the logo (marketing covers, splash/loading screens,
+     share-card backgrounds) — wider and moodier than the 2-stop
+     --gradient-brand used on small UI surfaces like buttons/badges. */
+  --gradient-hero: linear-gradient(120deg, var(--violet-500) 0%, var(--blue-500) 50%, var(--mint-500) 100%);
+
+  --midnight: #180D44;
+  --navy: #1C2C63;
+  --white: #FFFFFF;
+
+  /* Ink scale (light mode values) */
+  --ink-900: #0F1430;
+  --ink-800: #161C3B;
+  --ink-700: #2D335A;
+  --ink-600: #4A4F73;
+  --ink-500: #656A87;
+  /* Darkened from #9296AB (2.93:1 on white, fails WCAG AA) to 4.48:1 —
+     ink-400 is used as real caption/meta text (timestamps, phone/plate
+     numbers) in ~220 places app-wide, not just decoration. */
+  --ink-400: #71768F;
+  --ink-300: #BCBFCC;
+  --ink-200: #DEDFE6;
+  --ink-100: #EFF0F4;
+  --ink-50: #f4f5f7;
+
+  /* Semantic scale (light mode values) */
+  --success: #3FB6AC;
+  --warning: #E2A341;
+  --danger: #E24171;
+
+  --success-50: #EBFBF9;
+  --success-100: #DDF6F3;
+  --success-surface: #E2F8F5;
+  --success-600: #31867F;
+  --success-700: #1F4F4A;
+  --warning-50: #FEF7E8;
+  --warning-100: #FBEFD8;
+  --warning-surface: #FCF2DE;
+  --warning-600: #C08220;
+  --warning-700: #7A5316;
+  --danger-50: #FEF0F4;
+  --danger-100: #FBE0E8;
+  --danger-surface: #FCE6EC;
+  --danger-600: #C82253;
+  --danger-700: #8B1A3B;
+  --violet-700: #4F1F8B;
+}
+
+:root[data-theme="dark"],
+[data-theme="dark"] {
+  /* The brand's navy, toned down: the ink hue (230°) at about 70% of the original saturation, in steps of about 4% lightness — page,
+     muted, elevated — so it still reads as Maarkbh's navy but is calm enough for long use. Elevated surfaces (cards, sidebar,
+     modals) all key off --bg-elevated. Text is off-white, not pure white (no glare), in three tones: primary ~15:1, secondary
+     ~11:1, tertiary ~5.5:1 on the page. */
+  --bg: #0E132B;
+  --bg-muted: #121830;
+  --bg-elevated: #161C38;
+
+  --fg: #E8EBF4;
+  --fg-muted: #C4C9DA;
+  --fg-elevated: #8F96AE;
+  --fg-on-inverse: #0E132B;
+
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.18);
+
+  /* Override ink scale variables for dark mode */
+  --ink-900: #E8EBF4;
+  --ink-800: #DADEEA;
+  --ink-700: #C4C9DA;
+  --ink-600: #A6ADC4;
+  --ink-500: #8F96AE;
+  --ink-400: #7D84A0;
+  --ink-300: #434A6B;
+  --ink-200: rgba(255, 255, 255, 0.12);
+  --ink-100: rgba(255, 255, 255, 0.07);
+  --ink-50: #0E132B;
+
+  /* Overrides for brand and layout colors (dark mode accessibility optimization) */
+  --blue-50: rgba(65, 113, 226, 0.10);
+  --blue-100: rgba(65, 113, 226, 0.16);
+  --blue-500: #5D8BF4;
+  /* Brighter blue for dark mode contrast */
+  --blue-600: #4A7AF0;
+  /* Brighter blue for dark mode contrast */
+  --blue-700: #8CAFFC;
+  /* Light blue for accessibility */
+  --blue-surface: rgba(65, 113, 226, 0.16);
+
+  --violet-50: rgba(127, 67, 221, 0.08);
+  --violet-100: rgba(127, 67, 221, 0.15);
+  --violet-surface: rgba(127, 67, 221, 0.15);
+  --violet-500: #9A78E8;
+  /* Brighter violet for dark mode contrast */
+  --violet-600: #B09BEF;
+  /* Brighter violet for dark mode contrast */
+
+  --mint-50: rgba(105, 218, 209, 0.08);
+  --mint-100: rgba(105, 218, 209, 0.15);
+  --mint-surface: rgba(105, 218, 209, 0.15);
+  --mint-500: #4FD1C0;
+  /* Brighter mint */
+  --mint-600: #3BBFAF;
+  /* Brighter teal/mint for accessibility */
+  --mint-700: #8FE3D8;
+
+  --midnight: #E8EBF4;
+  --navy: #C2C8DC;
+  --white: #FFFFFF;
+
+  /* Overrides for semantic variables (dark mode accessibility optimization) */
+  --success: #2DD4BF;
+  /* Brighter mint/green */
+  --warning: #F59E0B;
+  /* Brighter amber */
+  --danger: #F87171;
+  /* Brighter red */
+
+  --success-50: rgba(63, 182, 172, 0.08);
+  --success-100: rgba(63, 182, 172, 0.15);
+  --success-surface: rgba(63, 182, 172, 0.15);
+  --success-600: #2BBFAD;
+  --success-700: #A7F3D0;
+  /* High contrast text on dark success badges */
+  --warning-50: rgba(226, 163, 65, 0.08);
+  --warning-100: rgba(226, 163, 65, 0.15);
+  --warning-surface: rgba(226, 163, 65, 0.15);
+  --warning-600: #DD8F0C;
+  --warning-700: #FDE68A;
+  /* High contrast text on dark warning badges */
+  --danger-50: rgba(226, 65, 113, 0.08);
+  --danger-100: rgba(226, 65, 113, 0.15);
+  --danger-surface: rgba(226, 65, 113, 0.15);
+  --danger-600: #F55D5D;
+  --danger-700: #FECDD3;
+  /* High contrast text on dark danger badges */
+  --violet-700: #DDD6FE;
+  /* High contrast text on dark violet badges */
+}
+
+/* Map .bg-white to card background in dark mode */
+:root[data-theme="dark"] .bg-white,
+[data-theme="dark"] .bg-white {
+  background-color: var(--bg-elevated);
+}
+
+/* Login page's form panel — white in light mode, but the deepest --bg
+   (Ink-900) rather than the --bg-elevated card tone .bg-white normally
+   maps to in dark mode. */
+:root[data-theme="dark"] .mk-login-panel,
+[data-theme="dark"] .mk-login-panel {
+  background-color: var(--bg);
+}
+
+/* Map .mk-drawer to elevated background in dark mode */
+:root[data-theme="dark"] .mk-drawer,
+[data-theme="dark"] .mk-drawer {
+  background-color: var(--bg-elevated);
+}
+
+/* Input/Select field labels — owns its own color outright (no separate
+   text-mk-fg-* utility needed on the element): --fg at rest, softer
+   secondary --fg-muted in dark mode so the label reads less prominently than
+   the field's own value. */
+.mk-field-label {
+  color: var(--fg);
+}
+
+:root[data-theme="dark"] .mk-field-label,
+[data-theme="dark"] .mk-field-label {
+  color: var(--fg-muted);
+}
+
+/* Map .mk-view-toggle to the page canvas (--bg, same as .bg-mk-bg) in
+   dark mode, no border. */
+:root[data-theme="dark"] .mk-view-toggle,
+[data-theme="dark"] .mk-view-toggle {
+  background-color: var(--bg);
+  border: none;
+}
+
+/* Map .bg-mk-midnight to dark navy background in dark mode */
+:root[data-theme="dark"] .bg-mk-midnight,
+[data-theme="dark"] .bg-mk-midnight {
+  background-color: #151D3E;
+}
+
+/* Dark-mode-safe opaque surfaces for the B2B capability blocks (Fleet/
+   Customers/Security/Operations). --blue-surface/--mint-100/--violet-100
+   become near-transparent low-opacity accents in dark mode (correct for a
+   small badge or icon-chip sitting on an already-dark surface, wrong as a
+   section's *only* background, where they just read as a barely-tinted
+   near-black wash instead of a distinct brand color). Scoped to the
+   `mk-cap-surface` marker class so every other use of bg-mk-blue-surface/
+   bg-mk-mint-100/bg-mk-violet-100 elsewhere (badges, etc.) keeps its
+   normal, correct low-opacity dark behavior untouched. */
+:root[data-theme="dark"] .mk-cap-surface.bg-mk-blue-surface,
+[data-theme="dark"] .mk-cap-surface.bg-mk-blue-surface {
+  background-color: #1C2C63;
+}
+:root[data-theme="dark"] .mk-cap-surface.bg-mk-mint-100,
+[data-theme="dark"] .mk-cap-surface.bg-mk-mint-100 {
+  background-color: #123832;
+}
+:root[data-theme="dark"] .mk-cap-surface.bg-mk-violet-100,
+[data-theme="dark"] .mk-cap-surface.bg-mk-violet-100 {
+  background-color: #2A1B4D;
+}
+
+/* View-toggle buttons in dark mode — slate text for inactive, bright blue for active */
+:root[data-theme="dark"] .mk-view-btn,
+[data-theme="dark"] .mk-view-btn {
+  color: #9DA3C4;
+}
+
+:root[data-theme="dark"] .mk-view-btn:hover:not(.mk-view-btn--active),
+[data-theme="dark"] .mk-view-btn:hover:not(.mk-view-btn--active) {
+  color: #FFFFFF;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Fix QA card white background in dark mode */
+:root[data-theme="dark"] .mk-qa-card,
+[data-theme="dark"] .mk-qa-card {
+  background: var(--bg-elevated);
+}
+
+/* Fix Card's default hover feedback in dark mode — Card.tsx's "surface"
+   tone hover state is a plain hover:shadow-md, a black-tinted shadow that
+   reads clearly on a light page but is effectively invisible once an
+   already-dark card sits on an already-dark page background, leaving
+   hover with no visible feedback beyond a barely-there 2px lift. Swap in
+   a light-based ring + a deeper black shadow, the same "brighten instead
+   of darken" approach Card's own CardTone="dark" hover already uses for
+   the always-dark mk-midnight surface. */
+:root[data-theme="dark"] .hover\:shadow-md:hover,
+[data-theme="dark"] .hover\:shadow-md:hover {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+/* ── Dark mode "well" surfaces ─────────────────────────────────────────
+   In light mode bg-mk-ink-50 = very light gray (fine).
+   In dark mode --ink-50 resolves to #0E132B (page bg), which is the same
+   or darker than the --bg-elevated (#161C38) cards it's nested inside —
+   producing a flat, too-dark "hole" wherever it's used as an inner panel
+   (info rows, drawer sections, edit-form wells, spec grids). Override to
+   a subtle white overlay so nested surfaces lighten instead of darken. */
+:root[data-theme="dark"] .bg-mk-ink-50,
+[data-theme="dark"] .bg-mk-ink-50 {
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+:root[data-theme="dark"] .hover\:bg-mk-ink-50:hover,
+[data-theme="dark"] .hover\:bg-mk-ink-50:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+/* ── Dark mode nested row surfaces ───────────────────────────────────────
+   List rows / search inputs inside a .bg-mk-ink-50 well use bg-white,
+   which maps to --bg-elevated in dark mode — the same color as the card
+   behind the well, so rows blend into it with only a near-invisible
+   border. Give them their own raised tone. */
+.mk-row-bg {
+  background-color: #FFFFFF;
+}
+
+.mk-row-bg:hover {
+  background-color: var(--ink-50);
+}
+
+:root[data-theme="dark"] .mk-row-bg,
+[data-theme="dark"] .mk-row-bg {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+:root[data-theme="dark"] .mk-row-bg:hover,
+[data-theme="dark"] .mk-row-bg:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+/* White row that reacts on hover exactly like .mk-row does (same tone step + transition) — for lists that sit directly on the page. */
+.mk-row-bg.mk-row-hover {
+  transition: background-color var(--duration-fast, 150ms) var(--ease-standard);
+}
+.mk-row-bg.mk-row-hover:hover {
+  background-color: var(--color-mk-ink-100);
+}
+
+/* ── Dark mode shadow tokens ──────────────────────────────────────────
+   Light-mode shadows use dark-navy RGBA which are invisible on dark
+   surfaces. Override with black-based shadows + subtle border glow. */
+:root[data-theme="dark"],
+[data-theme="dark"] {
+  --shadow-card: none;
+  --shadow-card-lift: none;
+  --shadow-glow-blue: 0 8px 24px -4px rgba(65, 113, 226, 0.38);
+  --shadow-glow-mint: 0 8px 24px -4px rgba(105, 218, 209, 0.38);
+  --shadow-urgent: inset 3px 0 0 var(--color-mk-danger);
+}
+
+
+/* ---------- Base styles -------------------------------------- */
+* {
+  box-sizing: border-box;
+}
+
+input,
+select,
+textarea {
+  color: inherit;
+  font-family: inherit;
+}
+
+select option {
+  background-color: var(--bg-elevated);
+  color: var(--fg);
+}
+
+/* Hide native number-input spinner buttons app-wide — the browser-default
+   arrows render in a plain white box that clashes with the app's dark theme. */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "Madani Arabic", "Inter", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+[dir="rtl"] {
+  font-family: "Madani Arabic", "Geeza Pro", "Tahoma", sans-serif;
+}
+
+/* ---------- Sidebar nav active indicator bar ----------------- */
+.mk-nav-item {
+  position: relative;
+}
+
+.mk-nav-item.mk-nav-active::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -16px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 22px;
+  background: var(--color-mk-blue-500);
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+}
+
+[dir="rtl"] .mk-nav-item.mk-nav-active::before {
+  border-radius: var(--radius-xs) 0 0 var(--radius-xs);
+}
+
+/* ---------- Pulse animation for live indicators -------------- */
+/* A screen whose blocks arrive one after another, rising into place from below: each child starts 80ms after the one before. */
+@keyframes mk-rise-up {
+  from { opacity: 0; transform: translateY(32px); }
+  to { opacity: 1; transform: none; }
+}
+.mk-stagger > * {
+  animation: mk-rise-up 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 80ms);
+}
+.mk-stagger > :nth-child(1) { --i: 0; }
+.mk-stagger > :nth-child(2) { --i: 1; }
+.mk-stagger > :nth-child(3) { --i: 2; }
+.mk-stagger > :nth-child(4) { --i: 3; }
+.mk-stagger > :nth-child(5) { --i: 4; }
+.mk-stagger > :nth-child(6) { --i: 5; }
+.mk-stagger > :nth-child(7) { --i: 6; }
+.mk-stagger > :nth-child(8) { --i: 7; }
+.mk-stagger > :nth-child(9) { --i: 8; }
+.mk-stagger > :nth-child(n + 10) { --i: 9; }
+@media (prefers-reduced-motion: reduce) {
+  .mk-stagger > * { animation: none; }
+}
+
+/* The arc of Spinner growing and shrinking round the circle (r = 20, so the whole circle is about 126 long). */
+@keyframes mk-spinner-arc {
+  0% { stroke-dasharray: 1 150; stroke-dashoffset: 0; }
+  50% { stroke-dasharray: 90 150; stroke-dashoffset: -35; }
+  100% { stroke-dasharray: 90 150; stroke-dashoffset: -124; }
+}
+
+@keyframes mk-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
+.mk-pulse {
+  animation: mk-pulse 1.6s infinite cubic-bezier(0, 0, 0.2, 1);
+}
+
+/* ---------- Toast enter/exit ----------------------------------
+   Enter drops in from above (fade-in-down); exit lifts out
+   upward (fade-out-up) — mirrors the direction it sits in
+   (fixed top-6), so it reads as arriving from / returning to
+   the same edge rather than an arbitrary fade. */
+@keyframes mk-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.94);
+  }
+
+  60% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mk-toast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.94);
+  }
+}
+
+/* Springy arrival (ease-emphasis), quicker accelerating exit. The exit duration must match the unmount delay in Toast.tsx. */
+.mk-toast-in {
+  animation: mk-toast-in 380ms var(--ease-emphasis) both;
+}
+
+.mk-toast-out {
+  animation: mk-toast-out 240ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+/* ---------- Typography utility classes -----------------------
+   Font-family / weight / size / line-height / tracking only —
+   color is intentionally NOT set here. These classes live outside
+   any @layer, so an unlayered color declaration would always beat
+   a layered Tailwind text-mk-* color utility regardless of class
+   order, silently overriding any non-default heading/text color
+   (e.g. text-mk-blue-700, text-mk-danger). Color stays owned by
+   the Tailwind color utility already present on the element. ---- */
+.mk-display-xl {
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-display-xl);
+  line-height: var(--lh-display-xl);
+  letter-spacing: var(--tracking-tight);
+}
+
+.mk-display-lg {
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-display-lg);
+  line-height: var(--lh-display-lg);
+  letter-spacing: var(--tracking-tight);
+}
+
+.mk-display {
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-display);
+  line-height: var(--lh-display);
+  letter-spacing: var(--tracking-tight);
+}
+
+.mk-h1 {
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-h1);
+  line-height: var(--lh-h1);
+  letter-spacing: var(--tracking-tight);
+}
+
+.mk-h2 {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-h2);
+  line-height: var(--lh-h2);
+}
+
+.mk-h3 {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-h3);
+  line-height: var(--lh-h3);
+}
+
+.mk-h4 {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-h4);
+  line-height: var(--lh-h4);
+}
+
+@media (max-width: 639px) {
+  :root {
+    --fs-card-title: 15px;
+    --lh-card-title: 22px;
+  }
+}
+
+.mk-card-title {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-card-title);
+  line-height: var(--lh-card-title);
+}
+
+.mk-wordmark {
+  font-family: var(--font-display);
+  font-weight: var(--fw-medium);
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.mk-body-lg {
+  font-family: var(--font-body);
+  font-weight: var(--fw-regular);
+  font-size: var(--fs-body-lg);
+  line-height: var(--lh-body-lg);
+}
+
+.mk-body {
+  font-family: var(--font-body);
+  font-weight: var(--fw-regular);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+.mk-body-sm {
+  font-family: var(--font-body);
+  font-weight: var(--fw-regular);
+  font-size: var(--fs-body-sm);
+  line-height: var(--lh-body-sm);
+}
+
+/* mk-label — 13px semibold: form labels, table cell data, sidebar items */
+.mk-label {
+  font-family: var(--font-body);
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+/* mk-label-muted — 13px regular: secondary labels, supporting data */
+.mk-label-muted {
+  font-family: var(--font-body);
+  font-weight: var(--fw-regular);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+/* mk-caption — 12px: metadata, timestamps. No forced uppercase —
+   callers already mix sentence-case and label-case content. */
+.mk-caption {
+  font-family: var(--font-body);
+  font-weight: var(--fw-regular);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  letter-spacing: var(--tracking-wide);
+}
+
+/* mk-overline — 11px +tracking: nav section headers, sidebar group labels.
+   No forced uppercase — callers opt into text-transform explicitly
+   where an all-caps eyebrow is actually wanted. */
+.mk-overline {
+  font-family: var(--font-body);
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-overline);
+  line-height: var(--lh-overline);
+  letter-spacing: var(--tracking-widest);
+}
+
+.mk-mono {
+  font-family: var(--font-mono);
+  font-weight: var(--fw-regular);
+  font-size: var(--fs-mono);
+  line-height: var(--lh-mono);
+}
+
+/* ── Responsive type rungs — public/marketing pages ────────────────
+   The .mk-display-* / .mk-h* classes above are fixed-size: the admin app
+   is desktop-first and never needed a headline to step down. A public
+   landing page is read at 375px first, so these three pair existing rungs
+   of the SAME scale and switch at Tailwind's own sm/lg breakpoints. No
+   new font sizes, line-heights or weights are introduced here — every
+   value is an existing --fs-* or --lh-* token. Color stays owned by the
+   Tailwind text-mk-* utility on the element, same as the classes above. */
+.mk-display-responsive {
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-h1);
+  line-height: var(--lh-h1);
+  letter-spacing: var(--tracking-tight);
+}
+
+@media (min-width: 640px) {
+  .mk-display-responsive {
+    font-size: var(--fs-display);
+    line-height: var(--lh-display);
+  }
+}
+
+@media (min-width: 1024px) {
+  .mk-display-responsive {
+    font-size: var(--fs-display-lg);
+    line-height: var(--lh-display-xl);
+  }
+}
+
+.mk-h2-responsive {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-h3);
+  line-height: var(--lh-h3);
+}
+
+@media (min-width: 640px) {
+  .mk-h2-responsive {
+    font-size: var(--fs-h2);
+    line-height: var(--lh-h2);
+  }
+}
+
+.mk-body-responsive {
+  font-family: var(--font-body);
+  font-weight: var(--fw-regular);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+@media (min-width: 640px) {
+  .mk-body-responsive {
+    font-size: var(--fs-body-lg);
+    line-height: var(--lh-body-lg);
+  }
+}
+
+/* ── Layout utilities ───────────────────────────────────────────── */
+.mk-grid-queue {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+}
+
+/* ── Design system showcase utilities ──────────────────────────── */
+.mk-hero-gradient {
+  background: linear-gradient(135deg, var(--color-mk-blue-500) 0%, var(--color-mk-violet-500) 100%);
+}
+
+/* ── B2B landing hero — soft brand wash ──────────────────────────────
+   Light mode: per feedback, the original --blue-100/--ink-100 version
+   (still used under [data-theme="dark"] below) read as too washed-out —
+   --blue-100 is a near-white pastel and --ink-100 is a flat neutral gray,
+   so together they barely tinted the page at all. Explicit brand rgba
+   (blue + mint, not a neutral wash) at higher alpha gives it real color
+   without going as saturated as .mk-hero-gradient's solid panel version.
+   Dark mode already read fine with the original token-based formula (its
+   --blue-100/--ink-100 are themselves low-alpha overlays over a dark
+   navy base, so the same shapes already show as a colorful glow there) —
+   kept unchanged via its own explicit rule so this light-mode retune
+   doesn't also shift it. */
+.mk-b2b-hero {
+  background:
+    radial-gradient(120% 100% at 85% 0%, rgba(65, 113, 226, 0.22) 0%, transparent 62%),
+    radial-gradient(100% 90% at 5% 5%, rgba(105, 218, 209, 0.22) 0%, transparent 58%),
+    var(--color-mk-bg);
+}
+
+[data-theme="dark"] .mk-b2b-hero {
+  background:
+    radial-gradient(120% 100% at 85% 0%, var(--color-mk-blue-100) 0%, transparent 62%),
+    radial-gradient(100% 90% at 5% 5%, var(--color-mk-ink-100) 0%, transparent 58%),
+    var(--color-mk-bg);
+}
+
+/* ── B2B landing page — zero shadow on cards in light & dark ──
+   Per requirement: completely eliminate any drop shadow on cards across
+   the entire B2B landing page (including Hero cards) in both light and dark
+   modes, both at rest and on hover.
+   No forced background or border overrides on hover. */
+.mk-b2b-page .rounded-xl,
+.mk-b2b-page .rounded-xl:hover,
+.mk-b2b-hero .rounded-xl,
+.mk-b2b-hero .rounded-xl:hover,
+.mk-b2b-page .mk-card,
+.mk-b2b-page .mk-card:hover,
+.mk-b2b-hero .mk-card,
+.mk-b2b-hero .mk-card:hover,
+.mk-b2b-page .mk-surface,
+.mk-b2b-page .mk-surface:hover,
+.mk-b2b-hero .mk-surface,
+.mk-b2b-hero .mk-surface:hover,
+.mk-b2b-page .shadow-sm,
+.mk-b2b-page .shadow-md,
+.mk-b2b-page .shadow-lg,
+.mk-b2b-page .shadow-xl,
+.mk-b2b-page .shadow-card,
+.mk-b2b-hero .shadow-sm,
+.mk-b2b-hero .shadow-md,
+.mk-b2b-hero .shadow-lg,
+.mk-b2b-hero .shadow-xl,
+.mk-b2b-hero .shadow-card,
+:root[data-theme="dark"] .mk-b2b-page .rounded-xl,
+[data-theme="dark"] .mk-b2b-page .rounded-xl,
+:root[data-theme="dark"] .mk-b2b-hero .rounded-xl,
+[data-theme="dark"] .mk-b2b-hero .rounded-xl,
+:root[data-theme="dark"] .mk-b2b-page .mk-card,
+[data-theme="dark"] .mk-b2b-page .mk-card,
+:root[data-theme="dark"] .mk-b2b-hero .mk-card,
+[data-theme="dark"] .mk-b2b-hero .mk-card,
+:root[data-theme="dark"] .mk-b2b-page .mk-surface,
+[data-theme="dark"] .mk-b2b-page .mk-surface,
+:root[data-theme="dark"] .mk-b2b-page .hover\:shadow-md:hover,
+[data-theme="dark"] .mk-b2b-page .hover\:shadow-md:hover {
+  box-shadow: none !important;
+}
+
+.font-arabic {
+  font-family: var(--font-arabic);
+}
+
+/* ── Clear Badges (Mint & Blue) ───────────────────────────────────
+   High-visibility badges with unified border luminosity in both themes. */
+.mk-badge-mint {
+  background-color: #DDF6F3 !important;
+  color: #0A6B60 !important;
+  border: 1px solid rgba(63, 182, 172, 0.45) !important;
+}
+
+:root[data-theme="dark"] .mk-badge-mint,
+[data-theme="dark"] .mk-badge-mint {
+  background-color: rgba(105, 218, 209, 0.16) !important;
+  color: #5EEAD4 !important;
+  border: 1px solid rgba(105, 218, 209, 0.45) !important;
+}
+
+.mk-badge-blue {
+  background-color: #DCE8FD !important;
+  color: #1F3F95 !important;
+  border: 1px solid rgba(65, 113, 226, 0.45) !important;
+}
+
+:root[data-theme="dark"] .mk-badge-blue,
+[data-theme="dark"] .mk-badge-blue {
+  background-color: rgba(125, 164, 252, 0.18) !important;
+  color: #93C5FD !important;
+  border: 1px solid rgba(125, 164, 252, 0.45) !important;
+}
+
+/* ── Glass Pill Containers for Header / Navbar ───────────────────
+   Preserves blur and transparency while keeping the background dark
+   like the outline button in dark mode per user request. */
+.mk-header-glass {
+  background-color: rgba(255, 255, 255, 0.55);
+  /* Same soft light edge as .mk-glass-strong, not a grey hairline. */
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+:root[data-theme="dark"] .mk-header-glass,
+[data-theme="dark"] .mk-header-glass {
+  background-color: color-mix(in srgb, var(--bg-elevated) 80%, transparent) !important;
+  border: 1px solid var(--border) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* ── Glass Bento Cards for Hero Section ───────────────────────────
+   Translucent glassmorphism with backdrop blur matching the navbar style,
+   allowing the cars and showroom background to show through softly. */
+.mk-hero-glass-card {
+  background-color: rgba(255, 255, 255, 0.40) !important;
+  border: 1px solid rgba(255, 255, 255, 0.75) !important;
+  backdrop-filter: blur(28px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+  box-shadow: 0 16px 40px -10px rgba(15, 20, 48, 0.07), inset 0 1px 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+:root[data-theme="dark"] .mk-hero-glass-card,
+[data-theme="dark"] .mk-hero-glass-card {
+  background-color: rgba(18, 24, 48, 0.45) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  backdrop-filter: blur(28px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+  box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.45), inset 0 1px 1px 0 rgba(255, 255, 255, 0.1) !important;
+}
+
+/* ── Contract Drawer ────────────────────────────────────────────── */
+/* .mk-drawer only owns position/shape (fixed placement, rounded corners,
+   shadow) — it does NOT scroll itself. A scrollbar rendered on the same
+   element as border-radius gets its track chrome drawn square, ignoring
+   the radius, so the corners nearest the rail looked clipped/unrounded.
+   .mk-drawer-body (the inner child, see Drawer.tsx) owns padding and
+   scrolling instead; .mk-drawer just clips it to the rounded shape via
+   overflow: hidden. */
+.mk-drawer {
+  position: fixed;
+  top: var(--space-xl);
+  right: var(--space-xl);
+  bottom: var(--space-xl);
+  width: 480px;
+  background: white;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xl);
+  /* Above the floating B2C headers (z 110–111) so a drawer is never covered by them; still under modals (200). */
+  z-index: 150;
+  overflow: hidden;
+  /* Header, scrolling body, footer: only the body scrolls (see Drawer.tsx). */
+  display: flex;
+  flex-direction: column;
+  --drawer-pad: var(--space-3xl);
+  animation: mk-drawer-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mk-drawer-head {
+  flex-shrink: 0;
+  padding: var(--drawer-pad) var(--drawer-pad) 0;
+}
+.mk-drawer-main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+/* Under a header the body starts where the header's own bottom margin ends. */
+.mk-drawer-head:not(:empty) + .mk-drawer-main > .mk-drawer-body {
+  padding-top: 0 !important;
+}
+.mk-drawer-foot {
+  flex-shrink: 0;
+  padding: var(--space-lg) var(--drawer-pad);
+}
+.mk-drawer-head:empty,
+.mk-drawer-foot:empty {
+  display: none;
+}
+/* The footer band carries the rule and the spacing a footer written inside the body used to carry. */
+.mk-drawer-foot > * {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+  border-top-width: 0 !important;
+}
+
+/* Slide in from the edge the drawer is docked to (right in LTR, left in RTL). */
+@keyframes mk-drawer-in {
+  from { opacity: 0; transform: translateX(48px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+[dir="rtl"] .mk-drawer {
+  animation-name: mk-drawer-in-rtl;
+}
+
+@keyframes mk-drawer-in-rtl {
+  from { opacity: 0; transform: translateX(-48px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes mk-drawer-backdrop-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* Exit: the entrance run backwards, faster (Drawer.tsx keeps it mounted ~180ms). */
+.mk-drawer[data-state="closed"] {
+  animation: mk-drawer-out 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  pointer-events: none;
+}
+[dir="rtl"] .mk-drawer[data-state="closed"] {
+  animation-name: mk-drawer-out-rtl;
+}
+.mk-drawer-backdrop[data-state="closed"] {
+  animation: mk-drawer-backdrop-out 180ms ease-out both;
+  pointer-events: none;
+}
+
+@keyframes mk-drawer-out {
+  from { opacity: 1; transform: translateX(0); }
+  to   { opacity: 0; transform: translateX(48px); }
+}
+@keyframes mk-drawer-out-rtl {
+  from { opacity: 1; transform: translateX(0); }
+  to   { opacity: 0; transform: translateX(-48px); }
+}
+@keyframes mk-drawer-backdrop-out {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-drawer, .mk-drawer-backdrop { animation: none !important; }
+}
+
+@media (max-width: 639px) {
+  .mk-drawer {
+    left: var(--space-xl);
+    width: auto;
+  }
+}
+
+.mk-drawer-body {
+  height: 100%;
+  padding: var(--drawer-pad);
+  /* Plain `auto`, no forced-on `scroll` and no `scrollbar-gutter: stable`.
+     Every attempt at guaranteeing zero shift (forcing the rail always on,
+     manually shrinking one side's padding to compensate, reserving a
+     stable gutter) ended up reserving space inconsistently with what
+     actually renders and threw the left/right balance off instead. Plain
+     `auto` has no reservation to get wrong — the scrollbar only takes
+     space on the rare form that's actually tall enough to need it. */
+  overflow-y: auto;
+}
+
+/* ── Hide scrollbar (Firefox) — pair with a webkit ::-webkit-scrollbar
+   rule if needed; used on scroll containers that shouldn't show a rail ── */
+.mk-scrollbar-none {
+  scrollbar-width: none;
+}
+
+.mk-scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* ── Scrollbar — the baseline for any scroll area that is not (yet) a <ScrollArea> ──────────────────
+   The app's scrolling regions use the <ScrollArea> component (components/ui/ScrollArea.tsx): native scrolling, rail hidden, a thin
+   thumb drawn over the edge so it takes no width (the page itself uses <PageScrollbar>, same thumb). This rule is only the fallback
+   for a region that still scrolls natively: a thin ink rail on a transparent track, theme tokens, no arrows.
+   Opt out per element with `.mk-scrollbar-none`. `scrollbar-width` / `scrollbar-color` are the standard properties (Firefox,
+   Chrome 121+); the ::-webkit rules cover Safari. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-mk-ink-300) transparent;
+}
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--color-mk-ink-300);
+  border-radius: var(--radius-pill);
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--color-mk-ink-400);
+}
+
+/* ── Themed scrollbar — thin neutral-ink rail for scroll containers that
+   should show one (dropdown option lists, long in-panel lists, drawers,
+   scrollable cards) rather than the browser's default gray bar. Ink tokens
+   (not a brand accent color) so the rail stays legible and unobtrusive in
+   both themes — --color-mk-ink-300/400 already resolve to the right
+   contrast against --bg-elevated in light and dark mode. Kept hairline-thin
+   with a transparent track so it reads as an inset accent, not a
+   layout-shifting gutter — callers that need breathing room between their
+   content and the rail add it themselves (e.g. `pe-2`), since baking
+   padding into this shared class would fight the padding containers like
+   .mk-drawer-body already carry. ── */
+.mk-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-mk-ink-300) transparent;
+}
+
+.mk-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.mk-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.mk-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--color-mk-ink-300);
+  border-radius: var(--radius-pill);
+}
+
+.mk-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--color-mk-ink-400);
+}
+
+.mk-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(24, 13, 68, 0.38);
+  backdrop-filter: blur(6px);
+  z-index: 149;
+  animation: mk-drawer-backdrop-in 240ms ease-out both;
+}
+
+[dir="rtl"] .mk-drawer {
+  right: auto;
+  left: 18px;
+}
+
+@media (max-width: 640px) {
+  .mk-drawer {
+    top: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 0 !important;
+  }
+
+  .mk-drawer {
+    --drawer-pad: var(--space-xl);
+  }
+}
+
+@media (min-width: 641px) and (max-width: 1024px) {
+  .mk-drawer {
+    top: var(--space-lg);
+    bottom: var(--space-lg);
+    width: 420px;
+    max-width: calc(100vw - var(--space-3xl));
+    border-radius: var(--radius-lg);
+  }
+
+  .mk-drawer {
+    --drawer-pad: var(--space-2xl);
+  }
+
+  [dir="rtl"] .mk-drawer {
+    left: 12px;
+  }
+
+  [dir="ltr"] .mk-drawer {
+    right: 12px;
+  }
+}
+
+/* ── Grid column utilities ──────────────────────────────────────── */
+/* Use alongside Tailwind `grid` + `gap-*` classes                  */
+.mk-cols-5 {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.mk-cols-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.mk-cols-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.mk-cols-2 {
+  grid-template-columns: 1fr 1fr;
+}
+
+.mk-cols-8-4 {
+  grid-template-columns: 8fr 4fr;
+}
+
+.mk-cols-2-1 {
+  grid-template-columns: 2fr 1fr;
+}
+
+/* ── Letter-spacing utilities ───────────────────────────────────────────── */
+.mk-tracking-eyebrow {
+  letter-spacing: var(--tracking-widest);
+}
+
+/* 0.08em */
+.mk-tracking-wide {
+  letter-spacing: var(--tracking-wider);
+}
+
+/* 0.06em */
+.mk-tracking-brand {
+  letter-spacing: var(--tracking-wide);
+}
+
+/* 0.04em */
+
+/* ── Selection / option card ────────────────────────────────────── */
+/* Wraps add-on toggles, car-picker cards, payment-method buttons   */
+.mk-option {
+  background: var(--color-mk-ink-50);
+  box-shadow: inset 0 0 0 1px var(--color-mk-ink-100);
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s var(--ease-standard);
+}
+
+.mk-option--on {
+  background: var(--color-mk-blue-surface);
+  box-shadow: inset 0 0 0 2px var(--color-mk-blue-500);
+}
+
+.mk-option--on-glow {
+  background: var(--color-mk-blue-surface);
+  box-shadow: inset 0 0 0 2px var(--color-mk-blue-500),
+    0 4px 16px -8px rgba(65, 113, 226, 0.25);
+}
+
+/* Hover feedback for unselected .mk-option rows — a plain unlayered rule
+   is required here (not a Tailwind hover: utility) since .mk-option's own
+   unlayered background declaration would otherwise always win the cascade
+   over a layered Tailwind utility, hiding the hover state. */
+.mk-option:not(.mk-option--on):not(.mk-option--on-glow):hover {
+  background: var(--color-mk-ink-100);
+}
+
+/* ── Vehicle card — shared by the new-contract vehicle picker AND the
+   fleet management grid (app/employee/cars/page.tsx's GridCard) — one
+   class so the two screens' car cards can't drift apart from each other.
+   Opaque surface with a visible ring + hover feedback, same
+   unlayered-cascade reasoning as .mk-option.
+   An `outline` (not `border`, not a box-shadow spread standing in for
+   one): a box-shadow ring sits inside or outside the box as a paint
+   effect only, so a normal-flow child (the card photo) can paint over
+   it, or it can get clipped by overflow-hidden on the same element — and
+   a real `border`, even with box-sizing: border-box, still shaves a
+   pixel off the card's own content area. An outline is painted at the
+   box edge (outline-offset: -1px keeps it flush) without ever
+   participating in the box model, so the ring can turn on/off with zero
+   layout shift. The fleet grid has no "selected" concept (only used via
+   --on on the vehicle picker), so it only ever gets the idle/hover
+   rules. */
+.mk-vehicle-card {
+  background: var(--bg-elevated);
+  outline: 1px solid var(--color-mk-ink-100);
+  outline-offset: -1px;
+  box-shadow: none;
+  transition: background 0.15s var(--ease-standard), outline-color 0.15s var(--ease-standard), box-shadow 0.15s var(--ease-standard);
+}
+
+.mk-vehicle-card:hover {
+  background: var(--color-mk-bg);
+  outline-color: transparent;
+  box-shadow: none;
+}
+
+/* Borderless variant (fleet grid): no outline at idle or on hover — the shadow alone carries the card. */
+.mk-vehicle-card--flat,
+.mk-vehicle-card--flat:hover {
+  outline: none;
+  box-shadow: var(--shadow-card);
+}
+.mk-vehicle-card--flat:hover {
+  /* Keep the surface color on hover (the base hover swaps to the page bg, which makes the card look washed out). */
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-card-lift);
+}
+
+/* Selected state — same ring, same --color-mk-bg surface, so hover and
+   active read as one identical color instead of two shades. */
+.mk-vehicle-card--on {
+  background: var(--color-mk-bg);
+  outline-color: transparent;
+  box-shadow: none;
+}
+
+/* ── Surface panel (card + card shadow) ───────────────────── */
+.mk-surface {
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-card);
+}
+
+/* ── Surface shadow overrides — pair with .mk-surface to bump elevation.
+   Plain (unlayered) rules so they reliably beat .mk-surface's own
+   box-shadow via source order; a Tailwind shadow-[...] utility would lose
+   that fight since Tailwind utilities live in @layer utilities, which is
+   always outranked by unlayered CSS regardless of class order. ── */
+.mk-shadow-4 {
+  box-shadow: 0 1px 4px rgba(15, 20, 48, 0.06);
+}
+
+.mk-shadow-8 {
+  box-shadow: 0 2px 8px rgba(15, 20, 48, 0.07);
+}
+
+.mk-shadow-10 {
+  box-shadow: 0 2px 10px rgba(15, 20, 48, 0.07);
+}
+
+.mk-shadow-12 {
+  box-shadow: 0 2px 12px rgba(15, 20, 48, 0.07);
+}
+
+/* ── Dropdown / overflow-menu shadow — pair with .mk-surface ──
+   The shadow alone reads fine in light mode (a dark blur against a white
+   panel on an even-lighter page), but in dark mode --bg-elevated and the
+   page's own --bg are both near-black, so a dark-tinted shadow disappears
+   completely and the menu blends into the page. --color-mk-border already
+   flips to a soft light hairline in dark mode (see --border), so a border
+   is the one edge cue that survives both themes without a separate
+   dark-mode override block here. */
+.mk-shadow-menu {
+  box-shadow: 0 8px 32px -4px rgba(15, 20, 48, 0.18), 0 1px 4px rgba(15, 20, 48, 0.08);
+  border: 1px solid var(--color-mk-border);
+}
+
+/* ── Dropdown/menu open-close motion ────────────────────────────────
+   Standard entrance/exit for anything that pops open below its trigger —
+   custom Select replacements, "more actions" menus, toggle-driven panels.
+   Opens fading in while sliding up into place; closes fading out while
+   sliding back down. Requires the panel to stay mounted in the DOM (no
+   conditional {open && (...)}) so the exit half of the transition can
+   actually play — toggle the "open" modifier class instead. Pair with
+   .mk-surface + .mk-shadow-menu on the panel itself. */
+.mk-menu-motion {
+  transform-origin: top;
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  box-shadow: 0 0 0 0 rgba(15, 20, 48, 0);
+  transition: opacity var(--duration-base) var(--ease-standard),
+    transform var(--duration-base) var(--ease-standard),
+    box-shadow var(--duration-slow) var(--ease-standard);
+}
+
+/* The dropdown floats above the page while it is open: the shadow grows in with it (a soft long one plus a close one). */
+.mk-menu-motion.open {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+  box-shadow:
+    0 24px 48px -16px rgba(15, 20, 48, 0.2),
+    0 6px 16px -6px rgba(15, 20, 48, 0.1);
+}
+[data-theme="dark"] .mk-menu-motion.open {
+  box-shadow:
+    0 24px 48px -16px rgba(0, 0, 0, 0.55),
+    0 6px 16px -6px rgba(0, 0, 0, 0.35);
+}
+
+/* The search form that drops down under the header is a search bar (which has no shadow of its own), but as a dropdown it floats
+   like the menu and the pickers: the same shadow while it is open. */
+/* The search bar's own rule sets `transition` to border-color only (and outweighs .mk-menu-motion), which made the dropdown form pop in with no
+   motion. Restore the menu's transition for it, keeping the border-colour one. */
+.mk-b2b-page .mk-search-bar.mk-menu-motion {
+  transition:
+    opacity var(--duration-base) var(--ease-standard),
+    transform var(--duration-base) var(--ease-standard),
+    box-shadow var(--duration-slow) var(--ease-standard),
+    border-color var(--dur-base) var(--ease-standard);
+}
+.mk-b2b-page .mk-search-bar.mk-menu-motion.open {
+  box-shadow:
+    0 24px 48px -16px rgba(15, 20, 48, 0.2),
+    0 6px 16px -6px rgba(15, 20, 48, 0.1) !important;
+}
+[data-theme="dark"] .mk-b2b-page .mk-search-bar.mk-menu-motion.open {
+  box-shadow:
+    0 24px 48px -16px rgba(0, 0, 0, 0.55),
+    0 6px 16px -6px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* ── Car photo placeholder tint — brand-blue/violet wash over ink-100 ── */
+.mk-car-thumb-bg {
+  background: linear-gradient(135deg, rgba(65, 113, 226, 0.06), rgba(127, 67, 221, 0.06)), var(--color-mk-ink-100);
+}
+
+.mk-car-thumb-bg-sm {
+  background: linear-gradient(135deg, rgba(65, 113, 226, 0.08), rgba(127, 67, 221, 0.08)), var(--color-mk-ink-100);
+}
+
+/* ── Table base ─────────────────────────────────────────────────── */
+/* mk-table-th — shared column header: same surface as the rows below it —
+   no background fill of its own (which had the light/dark contrast bug
+   below) — distinguished purely by weight (bold vs. the rows' regular/
+   medium text) plus the uppercase overline treatment. */
+.mk-table-th {
+  text-align: start;
+  padding: var(--space-lg) var(--space-lg);
+  font-size: var(--fs-overline);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-overline);
+  letter-spacing: var(--tracking-widest);
+  text-transform: uppercase;
+  color: var(--ink-500);
+  background: transparent;
+  border-bottom: 1px solid var(--ink-100);
+  white-space: nowrap;
+}
+
+/* mk-table-td — shared row cell: consistent padding + border. white-space:
+   nowrap keeps every column at its natural desktop width regardless of
+   viewport — without it, the browser's default table layout wraps cell
+   text (e.g. "22:00–08:00" splitting into two lines) to squeeze the table
+   into a narrow container instead of letting <Table>'s overflow-x wrapper
+   do its job, which is exactly the "columns reformat on mobile" bug this
+   prevents. A cell that genuinely needs to wrap (a long description, say)
+   opts back in per-column with its own `whitespace-normal`. */
+.mk-table-td {
+  padding: var(--space-lg) var(--space-lg);
+  border-bottom: 1px solid var(--ink-100);
+  white-space: nowrap;
+}
+
+.mk-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+
+/* ── Responsive tables — sticky first column ───────────────────────
+   Paired with <Table>'s own overflow-x:auto wrapper (see Table.tsx): on a
+   narrow viewport the table scrolls horizontally instead of squeezing every
+   column unreadably thin, and the first column — whatever identifies the
+   row (a name, a branch, a role) — stays pinned so you never lose track of
+   which row you're looking at while scrolling the rest into view. Needs an
+   opaque background of its own (matching the surface the table sits in) so
+   the columns scrolling underneath don't show through it. */
+.mk-table-sticky-col>thead>tr> :first-child,
+.mk-table-sticky-col>tbody>tr> :first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background-color: var(--bg-elevated);
+  /* Same solid color as .mk-surface (the card the table sits in) — this is
+     what keeps columns scrolling underneath from showing through the
+     pinned one. No border here: the opaque background alone is enough of
+     a seam against the scrolling columns, and a border read as an
+     unwanted extra rule at every width, not just where content scrolls. */
+  /* Matches the row's own hover transition (see the `hover:bg-mk-ink-50`
+     Tailwind class each table row carries) exactly, token-for-token —
+     left implicit, a sticky cell's background-color change can lag a
+     frame or two behind the rest of the row (a `position: sticky` element
+     sometimes needs its own repaint pass on hover), which reads as the
+     pinned column "catching up" late. Declaring the same transition here
+     keeps both halves of the row animating in lockstep, and `will-change`
+     keeps the browser from having to promote the layer on demand right as
+     the hover starts. */
+  transition: background-color var(--duration-fast) var(--ease-standard);
+  will-change: background-color;
+}
+
+/* Below 640px only: the identifying column (name/branch/role — whatever
+   the row is) pins in place and caps at 40% of the table's own width, so a
+   long subtitle can't wrap across several lines and inflate the row; every
+   other column keeps its natural desktop width and scrolls underneath
+   instead of shrinking to fit. Cell padding stays the exact same
+   --space-lg rhythm as desktop — same grid, same gaps — no separate mobile
+   scale for either axis. */
+@media (max-width: 639px) {
+
+  .mk-table-sticky-col>thead>tr> :first-child,
+  .mk-table-sticky-col>tbody>tr> :first-child {
+    max-width: 40%;
+  }
+}
+
+/* Opaque colors only here, never the app's usual translucent hover overlay:
+   a translucent background on the STICKY cell lets whatever's scrolled to
+   sit physically behind it — another column's text — show through, which
+   is invisible on an ordinary (non-sticky, nothing-behind-it) row but reads
+   as a rendering glitch here. #20263F is --bg-elevated (#161C38) pre-mixed
+   with the same 5% white the rest of the row's hover uses, flattened to a
+   solid color instead of relying on transparency. */
+.mk-table-sticky-col>tbody>tr:hover> :first-child {
+  background-color: var(--ink-50);
+}
+
+:root[data-theme="dark"] .mk-table-sticky-col>tbody>tr:hover> :first-child,
+[data-theme="dark"] .mk-table-sticky-col>tbody>tr:hover> :first-child {
+  background-color: #20263F;
+}
+
+/* ── Quick-action card (dashboard) ─────────────────────────────── */
+.mk-qa-card {
+  background: white;
+  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg) var(--space-xl);
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+  min-width: 200px;
+  text-decoration: none;
+  transition: transform var(--dur-fast) var(--ease-emphasis),
+    box-shadow var(--dur-fast) var(--ease-emphasis);
+}
+
+.mk-qa-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-card-lift);
+}
+
+/* ── Contract page — view-toggle wrapper ─────────────────────────── */
+/* Dark mode: unchanged from the original — ink-50 (the page bg's own
+   tone) has always read fine here against the ambient dark surfaces. */
+.mk-view-toggle {
+  background: var(--color-mk-ink-50);
+}
+
+:root:not([data-theme="dark"]) .mk-view-toggle {
+  background: var(--color-mk-ink-50);
+  border: none;
+}
+
+/* Dark mode: same --bg page canvas as the rule above, no border. */
+:root[data-theme="dark"] .mk-view-toggle,
+[data-theme="dark"] .mk-view-toggle {
+  background-color: var(--bg);
+  border: none;
+}
+
+/* Settings page Tabs — "reversed" tray fill: the opposite of the default
+   .mk-view-toggle's canvas-matching background. Elevated/card-toned
+   instead: a neutral shade between ink-100 (#EFF0F4) and ink-200
+   (#DEDFE6) — ink-200 alone read too dark, ink-100 too close to canvas
+   (not a brand-blue tint — this tray is a structural surface, not a
+   brand accent) — in light mode so it reads as distinctly raised, and
+   --bg-elevated in dark mode to match other dark surfaces (cards,
+   sidebar). !important because the theme-scoped base rules above
+   (:root[...] .mk-view-toggle) out-specificity a plain class even with
+   later source order. Only the tray fill changes — the active-tab button styling
+   stays the shared default, so this isn't part of the tone="light"/
+   "dark" forced-palette system. */
+.mk-view-toggle--reversed {
+  background: #EAEBF0 !important;
+}
+
+:root[data-theme="dark"] .mk-view-toggle--reversed,
+[data-theme="dark"] .mk-view-toggle--reversed {
+  background: var(--bg-elevated) !important;
+}
+
+/* "Clear" tray: the segmented Tabs with no tray fill (only the active tab is raised) — for tabs that sit on the page itself,
+   like the results page's office tabs. !important for the same reason as --reversed above. */
+.mk-view-toggle--clear {
+  background: transparent !important;
+}
+
+/* Row surface that matches the .mk-view-toggle--reversed tray next to it (dark --bg-elevated; white in light mode), with a hover
+   step and the same transition as .mk-row — for lists that sit directly on the page under those tabs. */
+.mk-row-tray {
+  background-color: #FFFFFF;
+  transition: background-color var(--duration-fast, 150ms) var(--ease-standard);
+}
+.mk-row-tray:hover {
+  /* not ink-50: that is the page body's own tone, so the row would look see-through on hover */
+  background: var(--color-mk-blue-surface);
+}
+:root[data-theme="dark"] .mk-row-tray,
+[data-theme="dark"] .mk-row-tray {
+  background: var(--bg-elevated);
+}
+:root[data-theme="dark"] .mk-row-tray:hover,
+[data-theme="dark"] .mk-row-tray:hover {
+  background: var(--color-mk-blue-surface);
+}
+
+/* .mk-row-tray with a neutral grey hover instead of the blue one — the operator's task cards. A mix of the card's own tone and ink-100 so it reads as a step darker (ink-50 alone is the page body's tone) in light and dark. */
+.mk-row-tray.mk-row-tray--neutral:hover,
+:root[data-theme="dark"] .mk-row-tray.mk-row-tray--neutral:hover,
+[data-theme="dark"] .mk-row-tray.mk-row-tray--neutral:hover {
+  background: color-mix(in srgb, var(--color-mk-ink-100) 55%, var(--bg-elevated));
+}
+
+/* .mk-row with the same blue-tinted hover as .mk-row-tray, in light and dark — used by the Today queue. */
+.mk-row.mk-row-blue-hover:hover,
+:root[data-theme="dark"] .mk-row.mk-row-blue-hover:hover,
+[data-theme="dark"] .mk-row.mk-row-blue-hover:hover {
+  background: var(--color-mk-blue-surface);
+}
+
+/* Today queue rows — light: white cards with a hairline border on the panel (a gray fill on white looked dull), hover tints blue;
+   dark: the same sunken --bg tone every other .mk-row uses on a panel (so the queue matches the rest of the home panels),
+   no border (transparent); hover lifts it with a white tint. */
+.mk-queue-list > .mk-row:not(.mk-row-urgent) {
+  background: #FFFFFF;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-mk-border) 70%, transparent);
+  transition: background-color var(--duration-fast, 150ms) var(--ease-standard), box-shadow var(--duration-fast, 150ms) var(--ease-standard);
+}
+.mk-queue-list > .mk-row:not(.mk-row-urgent):hover {
+  background: var(--color-mk-blue-surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-mk-blue-500) 30%, transparent);
+}
+:root[data-theme="dark"] .mk-queue-list > .mk-row:not(.mk-row-urgent),
+[data-theme="dark"] .mk-queue-list > .mk-row:not(.mk-row-urgent) {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px transparent;
+}
+:root[data-theme="dark"] .mk-queue-list > .mk-row:not(.mk-row-urgent):hover,
+[data-theme="dark"] .mk-queue-list > .mk-row:not(.mk-row-urgent):hover {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px transparent;
+}
+
+/* ── Contract page — view-toggle button ─────────────────────────── */
+.mk-view-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  cursor: pointer;
+  color: var(--color-mk-ink-400);
+  background: transparent;
+  transition: all 0.15s var(--ease-standard);
+}
+
+.mk-view-btn:hover:not(.mk-view-btn--active) {
+  color: var(--color-mk-ink-900);
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+/* Light mode: white pill lifted off the ink-50 tray with a soft shadow —
+   the raised-segment look, not a blue tint. */
+.mk-view-btn--active {
+  background: var(--color-mk-white);
+  color: var(--color-mk-blue-500);
+  box-shadow: var(--shadow-xs);
+}
+
+/* The moving raised segment of Tabs (default variant, theme tone): one element that slides under the active tab, placed by Tabs.tsx. It copies the look of the active
+   tab (white with a soft shadow in light, the dark-blue pill in dark); once it is placed (.is-on) the active tab itself goes see-through so there is one segment, not two. */
+.mk-view-slide {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: var(--color-mk-white);
+  box-shadow: var(--shadow-xs);
+}
+.mk-view-slide.is-on {
+  opacity: 1;
+}
+.mk-view-slide.is-ready {
+  transition:
+    transform var(--duration-base) var(--ease-standard),
+    width var(--duration-base) var(--ease-standard),
+    height var(--duration-base) var(--ease-standard);
+}
+.mk-view-slide.is-on ~ .mk-view-btn--sliding.mk-view-btn--active {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+:root[data-theme="dark"] .mk-view-slide,
+[data-theme="dark"] .mk-view-slide {
+  background: #1B3470;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mk-view-slide.is-ready {
+    transition: none;
+  }
+}
+
+.mk-view-btn--active:hover {
+  color: var(--color-mk-blue-600);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Dark mode: tonal dark blue active pill (#1B3470) + bright light blue text (#6B9BFA) */
+:root[data-theme="dark"] .mk-view-btn--active,
+[data-theme="dark"] .mk-view-btn--active {
+  background-color: #1B3470;
+  color: #6B9BFA;
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .mk-view-btn--active:hover,
+[data-theme="dark"] .mk-view-btn--active:hover {
+  background-color: #234188;
+  color: #89B4FF;
+}
+
+/* ── Fixed-tone variants ──────────────────────────────────────────
+   Same visual language as .mk-view-toggle/.mk-view-btn, but hardcoded
+   to one literal palette instead of the var(--color-mk-*) tokens —
+   those tokens flip value under [data-theme="dark"], so a control that
+   must always render "dark style" regardless of the page's own theme
+   (e.g. an overlay control sitting on a map) can't use the token-based
+   classes: nesting data-theme="light" locally does not stop an
+   ancestor's [data-theme="dark"] selector from still matching. These
+   classes never key off data-theme at all, so the requested tone is
+   guaranteed regardless of what the surrounding page is doing. */
+/* Literal white — same surface .mk-surface resolves to in light mode. */
+.mk-view-toggle--light {
+  background: #FFFFFF;
+}
+
+.mk-view-btn--light {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  cursor: pointer;
+  color: #71768F;
+  background: transparent;
+  transition: all 0.15s var(--ease-standard);
+}
+
+.mk-view-btn--light:hover:not(.mk-view-btn--tone-active) {
+  color: #1A1D2E;
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.mk-view-btn--light.mk-view-btn--tone-active {
+  background: #EEF3FC;
+  color: #4171E2;
+}
+
+/* Literal --bg-elevated — same surface .mk-surface resolves to in dark mode. */
+.mk-view-toggle--dark {
+  background: #161C38;
+}
+
+.mk-view-btn--dark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  cursor: pointer;
+  color: #8A8FAB;
+  background: transparent;
+  transition: all 0.15s var(--ease-standard);
+}
+
+.mk-view-btn--dark:hover:not(.mk-view-btn--tone-active) {
+  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.mk-view-btn--dark.mk-view-btn--tone-active {
+  background: rgba(65, 113, 226, 0.18);
+  color: #5D8BF4;
+}
+
+/* ── Hero / gradient header ─────────────────────────────────────── */
+.mk-page-hero {
+  border-radius: var(--radius-xl);
+  padding: var(--space-4xl);
+  margin-bottom: var(--space-3xl);
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--color-mk-midnight) 0%, var(--color-mk-navy) 100%);
+}
+
+/* ── Outline Button with Gradient Sweep on Hover (variant="outline-gradient") ── */
+.mk-btn-gradient-outline {
+  position: relative;
+  overflow: hidden;
+  border-color: var(--color-mk-ink-200);
+  background-color: transparent !important;
+  background: transparent !important;
+  color: var(--color-mk-ink-900);
+  transition: border-color 200ms ease, color 200ms ease !important;
+}
+
+[data-theme="dark"] .mk-btn-gradient-outline,
+:root[data-theme="dark"] .mk-btn-gradient-outline {
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.25);
+  background-color: transparent !important;
+  background: transparent !important;
+}
+
+.mk-btn-gradient-outline:hover {
+  border-color: transparent !important;
+  color: #FFFFFF !important;
+  background-color: transparent !important;
+  background: transparent !important;
+}
+
+/* ── Solid Gradient Button (variant="gradient"): Green (0% left) to Blue (100% right) ── */
+.mk-btn-gradient-solid {
+  position: relative;
+  border-radius: var(--radius-pill) !important;
+  border: 1px solid transparent !important;
+  color: #FFFFFF !important;
+  background: var(--gradient-brand) border-box !important;
+  transition: opacity 200ms ease, transform 200ms ease !important;
+}
+
+.mk-btn-gradient-solid:hover {
+  opacity: 0.92;
+}
+
+.mk-btn-gradient-outline > *:not(.mk-btn-sweep):not(.mk-btn-sweep-rtl):not(.mk-btn-sweep-ltr),
+.mk-btn-gradient-solid > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ── Professional Ambient Glow (consistent with Maarkbh brand tokens) ── */
+.shadow-glow-blue,
+.shadow-\[var\(--shadow-glow-blue\)\] {
+  box-shadow: 0 8px 24px -4px rgba(65, 113, 226, 0.38) !important;
+  transition: box-shadow var(--dur-base) var(--ease-standard), transform var(--dur-base) var(--ease-standard) !important;
+}
+
+.shadow-glow-blue:hover,
+.shadow-\[var\(--shadow-glow-blue\)\]:hover {
+  box-shadow: 0 10px 28px -4px rgba(65, 113, 226, 0.50) !important;
+}
+
+.shadow-glow-mint,
+.shadow-\[var\(--shadow-glow-mint\)\] {
+  box-shadow: 0 8px 24px -4px rgba(105, 218, 209, 0.38) !important;
+  transition: box-shadow var(--dur-base) var(--ease-standard), transform var(--dur-base) var(--ease-standard) !important;
+}
+
+.shadow-glow-mint:hover,
+.shadow-\[var\(--shadow-glow-mint\)\]:hover {
+  box-shadow: 0 10px 28px -4px rgba(105, 218, 209, 0.50) !important;
+}
+
+/* Base Sweep Container: 100% button coverage matching reference gradient */
+.mk-btn-sweep,
+.mk-btn-sweep-rtl,
+.mk-btn-sweep-ltr {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  border-radius: var(--radius-pill) !important;
+  opacity: 0;
+  will-change: transform, opacity;
+  background: var(--gradient-brand) border-box !important;
+  transition: transform 550ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease-out;
+}
+
+/* RTL (Arabic): Sweep from Right to Left
+   Starts with mint (--gradient-brand-start / --color-mk-mint-500) at left, sweeping
+   in from right to left, settling with blue (--gradient-brand-end / --color-mk-blue-500)
+   on the right — same final left-mint/right-blue result regardless of sweep direction. */
+.mk-btn-sweep-rtl {
+  transform: translateX(100%);
+}
+
+.group:hover .mk-btn-sweep-rtl,
+.mk-btn-gradient-outline:hover .mk-btn-sweep-rtl {
+  transform: translateX(0%) !important;
+  opacity: 1 !important;
+  transition: transform 600ms cubic-bezier(0.16, 1, 0.3, 1), opacity 250ms ease-out !important;
+}
+
+/* LTR (English): Sweep from Left to Right */
+.mk-btn-sweep-ltr {
+  transform: translateX(-100%);
+}
+
+.group:hover .mk-btn-sweep-ltr,
+.mk-btn-gradient-outline:hover .mk-btn-sweep-ltr {
+  transform: translateX(0%) !important;
+  opacity: 1 !important;
+  transition: transform 600ms cubic-bezier(0.16, 1, 0.3, 1), opacity 250ms ease-out !important;
+}
+
+/* Default / Automatic dir selector (RTL default for Maarkbh) */
+.mk-btn-sweep {
+  transform: translateX(100%);
+}
+
+.group:hover .mk-btn-sweep,
+.mk-btn-gradient-outline:hover .mk-btn-sweep {
+  transform: translateX(0%) !important;
+  opacity: 1 !important;
+  transition: transform 600ms cubic-bezier(0.16, 1, 0.3, 1), opacity 250ms ease-out !important;
+}
+
+[dir="ltr"] .mk-btn-sweep,
+.mk-btn-sweep[dir="ltr"],
+.mk-btn-gradient-outline[dir="ltr"] .mk-btn-sweep {
+  transform: translateX(-100%);
+}
+
+[dir="ltr"] .group:hover .mk-btn-sweep,
+.group:hover .mk-btn-sweep[dir="ltr"],
+.mk-btn-gradient-outline[dir="ltr"]:hover .mk-btn-sweep {
+  transform: translateX(0%) !important;
+  opacity: 1 !important;
+}
+/* ── KPI card — flat tonal ─────────────────────────────────────────
+   KpiCard.tsx sets --kpi-tone per kind (its -500 token); the edge color
+   --kpi-edge is derived from it. Flat on the card's own -surface tint:
+   no glow, no glass — a hairline tonal edge, static (no hover effect). Unlayered on purpose so it beats Tailwind utilities. */
+.mk-kpi {
+  position: relative;
+  /* Edge = the kind's -500 at 32% — the -100 ring vanished against its
+     own -surface tint in light mode. */
+  box-shadow: var(--shadow-card);
+}
+/* Light mode: white surface with the design-system hairline outline; icon chip,
+   delta pill, progress and bars stay tonal (the kind's own -100 / -500 tints).
+   Dark mode keeps the tinted surface. */
+:root:not([data-theme="dark"]) .mk-kpi {
+  background: var(--bg-elevated, #fff);
+  box-shadow: var(--shadow-card);
+}
+
+.mk-kpi-value {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+
+/* ── Home-page panels — same flat language as .mk-kpi ───────────────
+   .mk-panel  the neutral container (pickups, revenue, fleet status…):
+              elevated surface + hairline edge, no drop shadow.
+   .mk-row    an item inside a panel — a sunken ink tint instead of a
+              second white card with its own border + shadow, so a panel
+              never stacks the same surface twice. */
+.mk-panel {
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-card);
+}
+.mk-row {
+  background: var(--bg);
+  transition: background-color var(--duration-fast, 150ms) var(--ease-standard);
+}
+.mk-row:hover {
+  background: var(--color-mk-ink-100);
+}
+/* Urgent row — the danger tone's own surface + hairline edge, replacing
+   the old white card + red drop shadow. */
+.mk-row-urgent {
+  background: var(--color-mk-danger-surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-mk-danger) 32%, transparent);
+  transition: background-color var(--duration-fast, 150ms) var(--ease-standard);
+}
+.mk-row-urgent:hover {
+  background: var(--color-mk-danger-100);
+}
+:root[data-theme="dark"] .mk-row,
+[data-theme="dark"] .mk-row {
+  background: var(--bg);
+}
+:root[data-theme="dark"] .mk-row:hover,
+[data-theme="dark"] .mk-row:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* ── Motion — entrances + animated charts ───────────────────────────
+   All ride --ease-emphasis (the design system's decelerating curve).
+   fill-mode "backwards" (not "both") on anything that also has a hover
+   transform, so the finished animation never pins transform and blocks
+   the hover lift. Everything here is switched off under
+   prefers-reduced-motion at the bottom of this file. */
+@keyframes mk-rise-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes mk-draw {
+  from { stroke-dashoffset: 1; }
+  to   { stroke-dashoffset: 0; }
+}
+@keyframes mk-fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes mk-grow-x {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+@keyframes mk-chart-pulse {
+  0%   { transform: scale(0.6); opacity: 0.35; }
+  70%  { transform: scale(1.8); opacity: 0; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+@keyframes mk-pop {
+  from { transform: scale(0); }
+  to   { transform: scale(1); }
+}
+
+/* ── Ordered page entrance ──────────────────────────────────────────
+   One timeline for the whole screen, never restarted per container:
+     0ms    sidebar slides in from the inline-start edge
+     120ms  topbar drops in
+     220ms+ page content, one step (80ms) per item in reading order
+   Each item's place in that order is --o (a plain number):
+     .mk-seq      a container whose direct children enter in order;
+                  --seq-start (inline style) is the first child's --o.
+     .mk-enter    a single element; set --o on it directly.
+   Every entering item also exposes its resolved start time as
+   --enter-delay, so charts / bars / count-ups inside it start only once
+   their own card has arrived (see .mk-spark-*, .mk-grow-*, useCountUp).
+   Containers are never nested inside each other's sequence — a nested
+   sequence is what made the old per-grid stagger look out of order. */
+@property --enter-delay {
+  syntax: "<time>";
+  inherits: true;
+  initial-value: 0ms;
+}
+.mk-seq > *,
+.mk-enter {
+  --enter-delay: calc(220ms + var(--o, 0) * 80ms);
+  animation: mk-rise-in 620ms var(--ease-emphasis) backwards;
+  animation-delay: var(--enter-delay);
+}
+/* The same step, dropping in from above: the landing header's parts. */
+.mk-enter-drop {
+  --enter-delay: calc(220ms + var(--o, 0) * 80ms);
+  animation: mk-drop-in 620ms var(--ease-emphasis) backwards;
+  animation-delay: var(--enter-delay);
+}
+.mk-seq > *:nth-child(1)  { --o: calc(var(--seq-start, 0) + 0); }
+.mk-seq > *:nth-child(2)  { --o: calc(var(--seq-start, 0) + 1); }
+.mk-seq > *:nth-child(3)  { --o: calc(var(--seq-start, 0) + 2); }
+.mk-seq > *:nth-child(4)  { --o: calc(var(--seq-start, 0) + 3); }
+.mk-seq > *:nth-child(5)  { --o: calc(var(--seq-start, 0) + 4); }
+.mk-seq > *:nth-child(6)  { --o: calc(var(--seq-start, 0) + 5); }
+.mk-seq > *:nth-child(7)  { --o: calc(var(--seq-start, 0) + 6); }
+.mk-seq > *:nth-child(n + 8) { --o: calc(var(--seq-start, 0) + 7); }
+
+/* Shell — sidebar from the inline-start edge (right in Arabic, left in
+   English), desktop only: on mobile it's the off-canvas drawer, which
+   already slides from that same edge. Uses `transform`, while the
+   drawer's Tailwind classes use the separate `translate` property, so
+   the two never fight. */
+@keyframes mk-slide-in-start {
+  from { opacity: 0; transform: translateX(var(--slide-from, -32px)); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes mk-drop-in {
+  from { opacity: 0; transform: translateY(-10px); }
+  to   { opacity: 1; transform: none; }
+}
+[dir="rtl"] { --slide-from: 32px; }
+@media (min-width: 1024px) {
+  .mk-sidebar-enter {
+    animation: mk-slide-in-start 560ms var(--ease-emphasis) backwards;
+  }
+}
+.mk-topbar-enter {
+  animation: mk-drop-in 480ms var(--ease-emphasis) 120ms backwards;
+}
+
+/* Chart line draws itself (needs pathLength="1" on the path); the area
+   under it fades up once the line is mostly drawn. */
+.mk-spark-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: mk-draw 1300ms var(--ease-emphasis) forwards;
+  animation-delay: calc(var(--enter-delay, 0ms) + 250ms);
+}
+/* The area under the line is wiped in left → right on the same clock as the
+   line's draw, so the fill follows the stroke instead of fading in after it. */
+@keyframes mk-wipe {
+  from { clip-path: inset(0 100% 0 0); }
+  to   { clip-path: inset(0 0 0 0); }
+}
+.mk-spark-area {
+  animation: mk-wipe 1300ms var(--ease-emphasis) backwards;
+  animation-delay: calc(var(--enter-delay, 0ms) + 250ms);
+}
+
+/* Rings: the tracks fade in, then each ring draws itself from the top — quickly, one after another, the largest (outermost) first. */
+.mk-ring-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: mk-draw 520ms var(--ease-out) forwards;
+  animation-delay: calc(var(--enter-delay, 0ms) + 120ms + var(--ring-i, 0) * 200ms);
+}
+
+/* Pie chart: slices pop in one after another from the center. */
+@keyframes mk-pie-spin {
+  from { transform: rotate(-110deg) scale(0.9); opacity: 0; }
+  to   { transform: rotate(0deg) scale(1); opacity: 1; }
+}
+.mk-pie-spin {
+  transform-box: view-box;
+  animation: mk-pie-spin 1100ms var(--ease-emphasis) backwards;
+  animation-delay: calc(var(--enter-delay, 0ms) + 200ms);
+}
+.mk-pie-slice {
+  animation: mk-fade 600ms var(--ease-out) backwards;
+  animation-delay: calc(var(--enter-delay, 0ms) + 350ms + var(--n-i, 0) * 260ms);
+}
+
+/* Radar chart: the shape grows out from the center, then the vertices pop in around it. */
+@keyframes mk-radar-grow {
+  from { transform: scale(0); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+.mk-radar-shape {
+  transform-box: view-box;
+  animation: mk-radar-grow 900ms var(--ease-emphasis) backwards;
+  animation-delay: calc(var(--enter-delay, 0ms) + 250ms);
+}
+.mk-radar-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mk-pop 360ms var(--ease-emphasis) backwards;
+  animation-delay: calc(var(--enter-delay, 0ms) + 900ms + var(--n-i, 0) * 200ms);
+}
+
+/* Chart extras: gridlines fade in first, axis labels rise in one by one, and
+   each data node pops as the line reaches it (--n-i = its share of the draw, 0 → 1). */
+@keyframes mk-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.mk-chart-grid {
+  animation: mk-fade 600ms var(--ease-out) backwards;
+  animation-delay: calc(var(--enter-delay, 0ms) + 80ms);
+}
+.mk-chart-label {
+  animation: mk-fade-up 420ms var(--ease-emphasis) backwards;
+  animation-delay: calc(var(--enter-delay, 0ms) + 350ms + var(--label-i, 0) * 70ms);
+}
+.mk-chart-node {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mk-pop 360ms var(--ease-emphasis) backwards;
+  animation-delay: calc(var(--enter-delay, 0ms) + 250ms + var(--n-i, 0) * 1100ms);
+}
+/* A small pill (e.g. the growth badge) that pops in once its card's numbers have counted up. */
+.mk-pill-pop {
+  animation: mk-pop 420ms var(--ease-emphasis) backwards;
+  animation-delay: calc(var(--enter-delay, 0ms) + 900ms);
+}
+
+/* Chart bars in the brand gradient (--gradient-brand: mint → blue), bottom → top.
+   Charts only — KPI metrics keep their flat semantic colors. */
+.mk-gradient-bar {
+  background: linear-gradient(to top, var(--gradient-brand-start), var(--gradient-brand-end));
+}
+/* Same brand gradient, flowing upward on a loop — for a bar's hover / active state
+   (resting bars stay neutral). The mint → blue → mint cycle tiles seamlessly. */
+@keyframes mk-gradient-flow {
+  from { background-position: 0 0; }
+  to   { background-position: 0 200%; }
+}
+.mk-gradient-bar-flow {
+  background: linear-gradient(to top, var(--gradient-brand-start) 0%, var(--gradient-brand-end) 50%, var(--gradient-brand-start) 100%);
+  background-size: 100% 200%;
+  animation: mk-gradient-flow 2.2s linear infinite;
+}
+
+/* Column bars rise from the baseline. */
+@keyframes mk-grow-y {
+  from { transform: scaleY(0); }
+  to   { transform: scaleY(1); }
+}
+.mk-grow-y {
+  transform-origin: center bottom;
+  animation: mk-grow-y 900ms var(--ease-emphasis) backwards;
+  animation-delay: calc(var(--enter-delay, 0ms) + 200ms + var(--bar-i, 0) * 22ms);
+}
+
+/* Bars grow from their inline-start edge (right in RTL). */
+.mk-grow-x {
+  transform-origin: left center;
+  animation: mk-grow-x 1000ms var(--ease-emphasis) backwards;
+  animation-delay: calc(var(--enter-delay, 0ms) + 300ms + var(--bar-i, 0) * 90ms);
+}
+[dir="rtl"] .mk-grow-x {
+  transform-origin: right center;
+}
+
+.mk-chart-point {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mk-pop 420ms var(--ease-emphasis) backwards;
+  animation-delay: calc(var(--enter-delay, 0ms) + 1400ms);
+}
+.mk-chart-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mk-chart-pulse 2.4s var(--ease-out) infinite backwards;
+  animation-delay: calc(var(--enter-delay, 0ms) + 1600ms);
+}
+.mk-chart-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mk-pop 200ms var(--ease-emphasis);
+}
+.mk-chart-tip {
+  animation: mk-fade-up 160ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-seq > *,
+  .mk-enter,
+  .mk-enter-drop,
+  .mk-sidebar-enter,
+  .mk-topbar-enter,
+  .mk-spark-line,
+  .mk-spark-area,
+  .mk-grow-x,
+  .mk-grow-y,
+  .mk-chart-point,
+  .mk-chart-pulse,
+  .mk-chart-dot,
+  .mk-chart-tip,
+  .mk-gradient-bar-flow,
+  .mk-radar-shape,
+  .mk-radar-dot,
+  .mk-pie-slice,
+  .mk-pie-spin,
+  .mk-ring-draw,
+  .mk-chart-grid,
+  .mk-chart-label,
+  .mk-chart-node,
+  .mk-pill-pop,
+  .mk-toast-in,
+  .mk-toast-out {
+    animation: none;
+  }
+  .mk-spark-line,
+  .mk-ring-draw {
+    stroke-dashoffset: 0;
+  }
+  .mk-chart-pulse {
+    display: none;
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+/* ── B2C motion ───────────────────────────────────────────────────────
+   Presets from the Motion Lexicon "UI Motion" set (motioname.com), used by
+   /b2c and /b2c/login. Curves: ease-out (0, .55, .45, 1), expo-out
+   (.16, 1, .3, 1), back-out (.34, 1.56, .64, 1). All of it is switched off
+   by the prefers-reduced-motion block at the end. */
+
+/* Entrance — slide up 12px + fade, 250ms ease-out (login step changes). */
+@keyframes mk-b2c-enter {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+.mk-b2c-enter {
+  animation: mk-b2c-enter 250ms cubic-bezier(0, 0.55, 0.45, 1) both;
+}
+
+/* Error shake — horizontal −10, 9, −7, 5, −2px over 400ms. */
+@keyframes mk-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-10px); }
+  40% { transform: translateX(9px); }
+  60% { transform: translateX(-7px); }
+  80% { transform: translateX(5px); }
+  90% { transform: translateX(-2px); }
+}
+.mk-shake {
+  animation: mk-shake 400ms ease-in-out;
+}
+
+/* Like / heart burst — shrink to .7, pop to 1.25, settle (400ms back-out),
+   plus an expanding ring and 6 particles. Particle angle comes in via --a. */
+@keyframes mk-heart-pop {
+  0% { transform: scale(0.7); }
+  55% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+@keyframes mk-heart-ring {
+  from { transform: scale(0.4); opacity: 0.6; }
+  to { transform: scale(1.9); opacity: 0; }
+}
+@keyframes mk-heart-spark {
+  from { transform: rotate(var(--a)) translateY(-6px) scale(1); opacity: 1; }
+  to { transform: rotate(var(--a)) translateY(-22px) scale(0.2); opacity: 0; }
+}
+/* Notification bell — unread dot with two staggered expanding rings, plus a short bell swing at the start of each 2.3s cycle. */
+@keyframes mk-notify-ring {
+  0% { transform: scale(1); opacity: 0.55; }
+  70%, 100% { transform: scale(3.4); opacity: 0; }
+}
+@keyframes mk-bell-swing {
+  0% { transform: rotate(0); }
+  8% { transform: rotate(16deg); }
+  18% { transform: rotate(-13deg); }
+  28% { transform: rotate(9deg); }
+  38% { transform: rotate(-5deg); }
+  48%, 100% { transform: rotate(0); }
+}
+.mk-notify-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: var(--color-mk-danger);
+  pointer-events: none;
+  animation: mk-notify-ring 2.3s var(--ease-out) infinite;
+}
+.mk-notify-ring + .mk-notify-ring {
+  animation-delay: 1.15s;
+}
+.mk-bell-swing {
+  display: inline-flex;
+  transform-origin: 50% 0;
+  animation: mk-bell-swing 2.3s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mk-notify-ring,
+  .mk-bell-swing {
+    animation: none;
+  }
+  .mk-notify-ring {
+    display: none;
+  }
+}
+.mk-heart-pop {
+  animation: mk-heart-pop 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.mk-heart-ring {
+  position: absolute;
+  inset: 4px;
+  border-radius: 9999px;
+  border: 2px solid var(--color-mk-danger);
+  pointer-events: none;
+  animation: mk-heart-ring 450ms var(--ease-out) forwards;
+}
+.mk-heart-spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 9999px;
+  background: var(--color-mk-danger);
+  pointer-events: none;
+  animation: mk-heart-spark 450ms var(--ease-out) forwards;
+}
+
+/* Success mark (SuccessCard) — two rings and eight thin ticks around the drawn check, in the tone's --succ-accent. */
+@keyframes mk-success-ring {
+  from { transform: scale(0.6); opacity: 0.55; }
+  to { transform: scale(2.1); opacity: 0; }
+}
+@keyframes mk-success-spark {
+  0% { transform: rotate(var(--a)) translateY(-36px); opacity: 0; }
+  25% { opacity: 0.9; }
+  100% { transform: rotate(var(--a)) translateY(-54px); opacity: 0; }
+}
+.mk-success-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 1.5px solid var(--succ-accent, var(--color-mk-success));
+  pointer-events: none;
+  opacity: 0;
+  animation: mk-success-ring 900ms var(--ease-out) 350ms both;
+}
+.mk-success-ring--2 { animation-delay: 550ms; }
+/* Thin radial ticks: hidden until the burst, then they shoot outward from the ring and fade. */
+.mk-success-spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2px;
+  height: 8px;
+  margin: -4px 0 0 -1px;
+  border-radius: 9999px;
+  background: var(--succ-accent, var(--color-mk-success));
+  pointer-events: none;
+  opacity: 0;
+  animation: mk-success-spark 700ms var(--ease-out) 380ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mk-success-ring,
+  .mk-success-spark {
+    display: none;
+  }
+}
+
+/* Success check — circle stroke, then the check, then a small scale pulse
+   (≈800ms total). pathLength="1" on both paths, so dashes are unit-based. */
+@keyframes mk-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes mk-check-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+.mk-success-check {
+  animation: mk-check-pulse 220ms var(--ease-out) 580ms;
+}
+.mk-success-check .c1,
+.mk-success-check .c2 {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.mk-success-check .c1 { animation: mk-draw 450ms var(--ease-out) forwards; }
+.mk-success-check .c2 { animation: mk-draw 250ms var(--ease-out) 380ms forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-b2c-enter,
+  .mk-shake,
+  .mk-heart-pop,
+  .mk-success-check {
+    animation: none;
+  }
+  .mk-heart-ring,
+  .mk-heart-spark {
+    display: none;
+  }
+  .mk-success-check .c1,
+  .mk-success-check .c2 {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ── B2C car card hover ───────────────────────────────────────────────
+   .mk-b2b-page strips every card shadow (!important), so the hover shadow
+   is re-asserted here at the same specificity, later in the file. The lift
+   and the shadow share one 300ms ease-in-out so they move as one. */
+.mk-b2b-page .mk-b2c-card {
+  transition:
+    translate 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 450ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* At rest: the design system's --shadow-xs (0 1px 2px) — a hairline lift, nothing wider. The hover shadow below deepens it. */
+.mk-b2b-page .mk-b2c-card {
+  box-shadow: var(--shadow-xs) !important;
+}
+/* No hover on phones and tablets: the lift and the deeper shadow are for the desktop pointer. */
+@media (min-width: 768px) {
+  .mk-b2b-page .mk-b2c-card:hover {
+    box-shadow:
+      0 18px 40px -14px rgba(15, 20, 48, 0.1),
+      0 4px 12px -6px rgba(15, 20, 48, 0.04) !important;
+  }
+  [data-theme="dark"] .mk-b2b-page .mk-b2c-card:hover {
+    box-shadow:
+      0 18px 40px -12px rgba(0, 0, 0, 0.32),
+      0 4px 12px -6px rgba(0, 0, 0, 0.18) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mk-b2b-page .mk-b2c-card {
+    transition: box-shadow 300ms ease-in-out, background-color 300ms ease-in-out;
+  }
+  .mk-b2b-page .mk-b2c-card:hover {
+    translate: none !important;
+    transform: none !important;
+  }
+}
+
+/* B2C hero search bar once it pins under the header (md+): drops in instead of popping. */
+@keyframes mk-search-drop {
+  from { opacity: 0; transform: translateY(-12px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@media (min-width: 768px) {
+  .mk-search-pinned {
+    animation: mk-search-drop var(--dur-base) var(--ease-standard);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mk-search-pinned { animation: none; }
+}
+
+/* ── B2C search bar border ────────────────────────────────────────────
+   Hairline border, flat (no shadow); it firms up on hover and tints blue when
+   a field inside has focus/is open. Scoped under .mk-b2b-page like .mk-b2c-card. */
+.mk-b2b-page .mk-search-bar {
+  border: 1px solid color-mix(in srgb, var(--bg-elevated) 70%, transparent);
+  box-shadow: none !important;
+  transition: border-color var(--dur-base) var(--ease-standard);
+}
+.mk-b2b-page .mk-search-bar:hover {
+  border-color: var(--bg-elevated);
+}
+/* Results banner photo fades in when the searched place changes. */
+@keyframes mk-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 0.6; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[mk-backdrop-in_500ms_ease-in-out\] { animation: none; }
+}
+
+/* The "swipe" hint's hand: nudges to one side and back. */
+@keyframes mk-hand-swipe {
+  0%, 100% { transform: translateX(-6px) rotate(-8deg); }
+  50% { transform: translateX(6px) rotate(8deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[mk-hand-swipe_1\.8s_ease-in-out_infinite\] { animation: none; }
+}
+
+/* Slow drifting glows behind frosted glass. */
+@keyframes mk-blob-a {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-28px, 34px) scale(1.25); }
+}
+@keyframes mk-blob-b {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(30px, -26px) scale(1.2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[mk-blob-a_9s_ease-in-out_infinite\],
+  .animate-\[mk-blob-b_11s_ease-in-out_infinite\],
+  .animate-\[ping_2\.6s_cubic-bezier\(0\,0\,0\.2\,1\)_infinite\] { animation: none; }
+}
+
+@keyframes mk-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[mk-fade-in_500ms_ease-in-out\] { animation: none; }
+  .animate-\[mk-fade-in_450ms_ease-out\] { animation: none; }
+}
+
+/* B2C header pills + results search bar: they float over cards and photos while
+   scrolling, so what is behind them is heavily blurred (frosted glass) — the fill
+   stays translucent, the blur does the work of hiding the busy content. */
+.mk-glass-strong {
+  background-color: rgba(255, 255, 255, 0.6);
+  /* A soft light edge, not a grey line: on the glow behind it a grey hairline reads as noise. */
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  -webkit-backdrop-filter: blur(32px) saturate(1.6);
+  backdrop-filter: blur(32px) saturate(1.6);
+}
+[data-theme="dark"] .mk-glass-strong {
+  background-color: color-mix(in srgb, var(--bg-elevated) 80%, transparent) !important;
+  border: 1px solid var(--border) !important;
+}
+/* A glass control you can press (a round icon button, a pill link) fills solid on hover, app-wide, on devices that really hover: on a phone a
+   tap would leave the fill stuck. The glass panels themselves (search bar, menus, header strips) are not buttons and stay as they are;
+   `.mk-glass-static` opts a control out and lets its own classes decide (the logo, the header's account and menu buttons). */
+@media (hover: hover) {
+  button.mk-glass-strong:not(.mk-glass-static):hover,
+  a.mk-glass-strong:not(.mk-glass-static):hover {
+    background-color: #fff !important;
+    /* Solid: no glass left on it: no light edge or blur halo around the white fill. */
+    border-color: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  [data-theme="dark"] button.mk-glass-strong:not(.mk-glass-static):hover,
+  [data-theme="dark"] a.mk-glass-strong:not(.mk-glass-static):hover {
+    background-color: var(--bg-elevated) !important;
+    border-color: transparent !important;
+  }
+}
+button.mk-glass-strong:not(.mk-glass-static)[aria-expanded="true"] {
+  background-color: #fff !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+[data-theme="dark"] button.mk-glass-strong:not(.mk-glass-static)[aria-expanded="true"] {
+  background-color: var(--bg-elevated) !important;
+  border-color: transparent !important;
+}
+
+/* Mobile sidebar opens/closes exactly like .mk-drawer: slide + fade in
+   (320ms), faster out (180ms). Desktop keeps the docked sidebar untouched. */
+@media (max-width: 1023px) {
+  .mk-sidebar-m {
+    opacity: 1;
+    transform: translateX(0);
+    visibility: visible;
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+  }
+  .mk-sidebar-m[data-open="false"] {
+    opacity: 0;
+    transform: translateX(-48px);
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 180ms;
+  }
+  [dir="rtl"] .mk-sidebar-m[data-open="false"] {
+    transform: translateX(48px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-sidebar-m { transition: none !important; }
+}
+
+/* Design-system focus ring for Tabs triggers — same ring as Button/Chip/
+   IconButton so keyboard focus looks identical on every interactive control. */
+[role="tab"]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-mk-blue-500) 50%, transparent);
+  outline-offset: 2px;
+}
+
+/* Photo viewer carousel (PhotoLightbox): slick wraps each slide in an inline-block div, which leaves a line-height gap under
+   the image and a hairline at the sides — make the wrappers plain blocks so the photo fills the modal edge to edge. */
+.mk-lightbox .slick-list,
+.mk-lightbox .slick-track { display: block; line-height: 0; font-size: 0; }
+.mk-lightbox .slick-slide > div { display: block !important; line-height: 0; }
+.mk-lightbox .slick-slide img { display: block; width: 100%; }
+.mk-lightbox .slick-slider,
+.mk-lightbox .slick-list,
+.mk-lightbox .slick-track,
+.mk-lightbox .slick-slide,
+.mk-lightbox .slick-slide > div { height: 100%; }
+
+/* ── Success celebration (SuccessCard) ──────────────────────────────
+   Badge pops in, the check draws itself, rings and ticks burst out of it
+   (see .mk-success-ring / .mk-success-spark), confetti falls over the
+   card (click the badge to replay), then the content rises in order. */
+@keyframes mk-succ-pop {
+  0%   { transform: scale(0.4); opacity: 0; }
+  60%  { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes mk-succ-rise {
+  from { transform: translateY(10px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+.mk-succ-badge {
+  position: relative;
+  cursor: pointer;
+  animation: mk-succ-pop 480ms var(--ease-out) both;
+  transition: transform 160ms var(--ease-out);
+}
+.mk-succ-badge:hover { transform: scale(1.06); }
+.mk-succ-badge:active { transform: scale(0.94); }
+/* Burst confetti: explodes out of the icon after its check has drawn, clipped to the card / dialog. */
+@keyframes mk-succ-burst {
+  0%   { transform: translate(-50%, -50%) scale(0.3) rotate(0deg); opacity: 0; }
+  10%  { opacity: 1; }
+  55%  { transform: translate(calc(-50% + var(--bx)), calc(-50% + var(--by))) scale(1) rotate(calc(var(--r) * 0.6)); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--bx)), calc(-50% + var(--by) + 40px)) scale(0.9) rotate(var(--r)); opacity: 0; }
+}
+/* Zero-size origin at the icon's centre; the pieces fly out from it. */
+.mk-succ-burst-clip {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.mk-succ-burst-piece {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 6px;
+  height: 12px;
+  border-radius: 1px;
+  opacity: 0;
+  animation: mk-succ-burst var(--du, 1400ms) cubic-bezier(0.2, 0.7, 0.4, 1) 650ms both;
+}
+.mk-succ-rise {
+  animation: mk-succ-rise 380ms var(--ease-out) var(--rd, 300ms) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mk-succ-badge, .mk-succ-rise { animation: none; }
+  .mk-succ-burst-clip { display: none; }
+}
+
+
+/* ── B2B hero stage: framed cool-glass panel, ghost wordmark, glass cards ── */
+.mk-hero-bg {
+  background:
+    radial-gradient(ellipse 90% 55% at 50% 28%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(ellipse 75% 65% at 50% 45%, rgba(214, 233, 248, 0.9) 0%, rgba(198, 220, 238, 0.65) 50%, rgba(182, 206, 228, 0.45) 100%),
+    linear-gradient(180deg, #E2EDF7 0%, #D4E4F3 45%, #C6D9EA 100%);
+}
+.mk-hero-blur {
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  -webkit-mask-image: linear-gradient(to top, #000 30%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 30%, transparent 100%);
+}
+.mk-hero-ghost {
+  font-family: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  letter-spacing: 0.24em;
+  color: transparent;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.35) 55%, rgba(255, 255, 255, 0) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  text-shadow: 0 0 35px rgba(255, 255, 255, 0.4);
+}
+/* Arabic letters join: tracking (letter-spacing) breaks the word into loose
+   glyphs, and the Latin serif stack would fall back to a generic Arabic font.
+   Keep the brand font and zero tracking in RTL. */
+[dir="rtl"] .mk-hero-ghost { letter-spacing: 0; font-family: inherit; font-weight: 700; }
+.mk-hero-fade { background: linear-gradient(to top, var(--color-mk-bg) 0%, transparent 100%); }
+.mk-hero-pill {
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05);
+}
+.mk-hero-vehicle-img {
+  -webkit-mask-image: radial-gradient(ellipse 95% 85% at 50% 50%, #000 65%, transparent 100%), linear-gradient(to bottom, #000 80%, transparent 100%);
+  mask-image: radial-gradient(ellipse 95% 85% at 50% 50%, #000 65%, transparent 100%), linear-gradient(to bottom, #000 80%, transparent 100%);
+}
+.mk-hero-cards { scrollbar-width: none; }
+.mk-hero-cards::-webkit-scrollbar { display: none; }
+[data-theme="dark"] .mk-hero-bg {
+  background:
+    radial-gradient(ellipse 85% 55% at 50% 35%, rgba(65, 113, 226, 0.28) 0%, rgba(65, 113, 226, 0) 65%),
+    radial-gradient(ellipse 65% 45% at 50% 20%, rgba(105, 218, 209, 0.16) 0%, rgba(105, 218, 209, 0) 60%),
+    linear-gradient(180deg, #0B1120 0%, #0F172A 50%, #080D18 100%);
+}
+[data-theme="dark"] .mk-hero-ghost {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 55%, rgba(255, 255, 255, 0) 100%);
+  text-shadow: none;
+}
+
+[data-theme="dark"] .mk-hero-pill {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.35);
+}
+
+/* Concave corner joining the fleet card's icon tab to its body */
+.mk-notch-corner { background: radial-gradient(circle at 100% 0, transparent 23.5px, #ffffff 24px); }
+[dir="rtl"] .mk-notch-corner { background: radial-gradient(circle at 0 0, transparent 23.5px, #ffffff 24px); }
+[data-theme="dark"] .mk-notch-corner { background: radial-gradient(circle at 100% 0, transparent 23.5px, #151D33 24px); }
+[data-theme="dark"][dir="rtl"] .mk-notch-corner,
+[dir="rtl"] [data-theme="dark"] .mk-notch-corner { background: radial-gradient(circle at 0 0, transparent 23.5px, #151D33 24px); }
+
+/* ── B2B story chapters (app/b2b/StoryChapters.tsx) ─────────────────────── */
+@keyframes mk-story-screen {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes mk-story-ring {
+  0%   { transform: translate(-50%, -50%) scale(0.7); opacity: 0.9; }
+  100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+}
+@keyframes mk-story-pin {
+  0%, 100% { transform: translate(0, 0); }
+  50%      { transform: translate(110%, -80%); }
+}
+@keyframes mk-story-drift {
+  0%, 100% { transform: translate(0, 0); }
+  50%      { transform: translate(18px, -12px); }
+}
+.mk-story-map {
+  background-image:
+    linear-gradient(rgba(65, 113, 226, 0.10) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(65, 113, 226, 0.10) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+.mk-story-ring { animation: mk-story-ring 2.4s ease-out infinite; }
+.mk-story-pin { animation: mk-story-pin 6s ease-in-out infinite; }
+.mk-story-drift { animation: mk-story-drift 5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .mk-story-ring, .mk-story-pin, .mk-story-drift { animation: none; }
+}
+
+/* Brand-symbol masks: the Maarkbh mark split into its parts so any surface
+   (gradient, photo, card) can be clipped to the dot, the wave or the full
+   mark. Size the element with an aspect-ratio matching the shape. */
+.mk-mask-dot, .mk-mask-wave, .mk-mask-mark {
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-size: contain; mask-size: contain;
+}
+.mk-mask-dot  { -webkit-mask-image: url(/assets/logo-dot-mask.svg);    mask-image: url(/assets/logo-dot-mask.svg); }
+.mk-mask-wave { -webkit-mask-image: url(/assets/logo-wave-mask.svg);   mask-image: url(/assets/logo-wave-mask.svg); }
+.mk-mask-mark { -webkit-mask-image: url(/assets/logo-symbol-mask.svg); mask-image: url(/assets/logo-symbol-mask.svg); }
+
+/* Round back button of the B2C detail screens (components/b2c/BackNav). Light: a white disc with the card shadow. Dark: the card
+   colour is almost the page colour, so it gets a lighter fill and a visible border to read as a button. */
+.mk-back-btn {
+  background-color: #fff;
+  box-shadow: 0 1px 3px rgba(15, 20, 48, 0.12);
+}
+.mk-back-btn:hover {
+  background-color: var(--color-mk-ink-50);
+}
+[data-theme="dark"] .mk-back-btn {
+  background-color: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #fff;
+  box-shadow: none;
+}
+[data-theme="dark"] .mk-back-btn:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+/* Page-top glow of the B2C detail screens: the same blue + mint atmosphere as the landing hero (.mk-b2b-hero), but as a layer that
+   reaches well below the slim header band and fades out, so it never ends in a hard edge. */
+.mk-page-glow {
+  height: 720px;
+  background:
+    radial-gradient(120% 100% at 85% 0%, rgba(65, 113, 226, 0.22) 0%, transparent 62%),
+    radial-gradient(100% 90% at 5% 5%, rgba(105, 218, 209, 0.22) 0%, transparent 58%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+}
+/* The result, offices and vehicle screens: the glow is only a band behind the header and the title (it scrolls away with the page, no longer fixed
+   behind the cards and photos) and fades into the page colour; the cards on those screens are almost opaque, so they and the photos in them look
+   the same wherever they sit on the page. */
+.mk-page-glow--header {
+  height: 260px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 35%, transparent 100%);
+}
+/* A little taller than the results screen's band, for screens whose header carries more (the account). */
+.mk-page-glow--band {
+  height: 340px;
+}
+.mk-glow-page--header {
+  --card-glass: var(--bg-elevated);
+  --card-glass-hover: var(--bg-elevated);
+}
+/* The landing page's hero reaches further down than the other screens'. */
+.mk-page-glow--tall {
+  height: 960px;
+}
+/* ...and its blue and mint wash is lighter than the other screens' base glow (about half the strength), so the hero reads calmer behind the title and the form.
+   Dark mode keeps its own wash. */
+html:not([data-theme="dark"]) .mk-page-glow--tall {
+  background:
+    radial-gradient(120% 100% at 85% 0%, rgba(65, 113, 226, 0.12) 0%, transparent 62%),
+    radial-gradient(100% 90% at 5% 5%, rgba(105, 218, 209, 0.12) 0%, transparent 58%);
+}
+/* Pages with the fixed glow: it sits behind everything (the page root is its own stacking context), and every card shares one
+   translucent white surface, so the glow shows through them all the same. Car cards set their own (hover) surface in utilities. */
+/* One translucent card surface for the glow pages, from three tokens: the fill, the fill under the pointer, and the blur behind it. */
+:root {
+  --card-glass: var(--bg-elevated);
+  --card-glass-hover: var(--bg-elevated);
+  --card-blur: none;
+}
+.mk-glow-page .mk-card {
+  background: var(--card-glass) !important;
+  -webkit-backdrop-filter: var(--card-blur);
+  backdrop-filter: var(--card-blur);
+}
+/* A card that lifts on hover (car cards, branch cards): the same glass, a little denser under the pointer. */
+@media (min-width: 768px) {
+  .mk-glow-page .mk-card.mk-card-glass:hover {
+    background: var(--card-glass-hover) !important;
+  }
+}
+/* A card that holds a form (the profile's data and licence): more opaque than the plain glow cards, with the glow blurred behind it, so
+   fields and text stay easy to read. */
+.mk-glow-page .mk-card.mk-card--frosted {
+  background: var(--card-glass) !important;
+  -webkit-backdrop-filter: var(--card-blur);
+  backdrop-filter: var(--card-blur);
+}
+/* The overlapping carousel cards are solid, so the neighbours tucked behind the active one do not show through it. */
+.mk-glow-page .mk-card-solid .mk-card,
+.mk-glow-page .mk-card-solid .mk-card.mk-card-glass:hover {
+  background: var(--bg-elevated) !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Dark mode: no frosted glass — the cards are solid surfaces, with no blur behind them. */
+[data-theme="dark"] .mk-glow-page .mk-card,
+[data-theme="dark"] .mk-glow-page .mk-card.mk-card--frosted {
+  background: var(--bg-elevated) !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+[data-theme="dark"] .mk-glow-page .mk-card.mk-card-glass:hover {
+  background: color-mix(in srgb, var(--bg-elevated) 94%, white) !important;
+}
+[data-theme="dark"] .mk-page-glow {
+  background:
+    radial-gradient(120% 100% at 85% 0%, var(--color-mk-blue-100) 0%, transparent 62%),
+    radial-gradient(100% 90% at 5% 5%, var(--color-mk-ink-100) 0%, transparent 58%);
+}
+
+/* B2C landing hero glow: same blue + mint wash as .mk-b2b-hero, but softer, and drawn as a layer that fades out before the
+   section's bottom edge so it never ends in a hard line against the sections below. */
+.mk-b2c-hero {
+  background: var(--color-mk-bg);
+}
+.mk-b2c-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: min(100%, 760px);
+  pointer-events: none;
+  background:
+    radial-gradient(70% 80% at 85% 0%, rgba(65, 113, 226, 0.14) 0%, transparent 70%),
+    radial-gradient(60% 70% at 8% 0%, rgba(105, 218, 209, 0.16) 0%, transparent 70%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 35%, transparent 100%);
+}
+[data-theme="dark"] .mk-b2c-hero {
+  background: var(--color-mk-bg);
+}
+[data-theme="dark"] .mk-b2c-hero::before {
+  background:
+    radial-gradient(70% 80% at 85% 0%, var(--color-mk-blue-100) 0%, transparent 70%),
+    radial-gradient(60% 70% at 8% 0%, var(--color-mk-ink-100) 0%, transparent 70%);
+}
+
+/* B2C landing hero (photo version): layered, pointer-driven. --px/--py (-1…1) are set by the Hero's rAF loop. */
+.mk-hero-photo {
+  transform: translate3d(calc(var(--px, 0) * -9px), calc(var(--py, 0) * -6px), 0);
+}
+/* The film (and the still under it) simply fades in; nothing slides. */
+.mk-hero-video { animation: mk-hero-video-in 0.9s ease-out both; }
+@keyframes mk-hero-video-in { from { opacity: 0; } to { opacity: 1; } }
+/* Progressive blur at the foot of the hero: the footage is blurred more and more towards the search form, so the form and chips sit on
+   a soft ground. Two stacked layers (lighter reaching higher, heavier only at the bottom) so the blur ramps instead of stepping. */
+.mk-hero-bottom-blur,
+.mk-hero-bottom-blur::after {
+  pointer-events: none;
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+}
+.mk-hero-bottom-blur {
+  height: 65%;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 70%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 70%);
+}
+.mk-hero-bottom-blur::after {
+  content: "";
+  height: 65%;
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 80%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 80%);
+}
+
+.mk-hero-chip {
+  transform: translate3d(
+    calc(var(--px, 0) * var(--depth, 8) * 1px),
+    calc(var(--py, 0) * var(--depth, 8) * 0.6px),
+    0
+  );
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.mk-hero-chip:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+/* The landing's page scrollbar takes no width, so the hero's 12px margin is equal on both sides. */
+/* The page's own scrollbar, in every interface: the browser's rail on <html> is hidden, so it takes no width and the layout never shifts
+   sideways between a short page and a long one. The page still scrolls natively; <PageScrollbar> (root layout) draws the thumb. */
+html { scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .mk-hero-video { animation: none; }
+}
+
+/* Round icon button with no outline (Save / Share on the vehicle details): a soft fill in both themes. */
+.mk-round-btn {
+  background-color: rgba(15, 20, 48, 0.06);
+  color: var(--color-mk-ink-700);
+  border: 0;
+}
+.mk-round-btn:hover {
+  background-color: rgba(15, 20, 48, 0.12);
+}
+[data-theme="dark"] .mk-round-btn {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+[data-theme="dark"] .mk-round-btn:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+/* Count pill on the selected tab of a Tabs tray, dark mode: the light-mode pair (blue-100 fill, blue-700 text) turns into a dim
+   blue-on-blue chip on the tonal active tab. A light translucent chip with white text reads clearly there. */
+[data-theme="dark"] .mk-view-btn--active .mk-tab-count {
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+/* The app-wide tooltip (components/ui/GlobalTooltip) has no rule of its own: it uses .mk-menu-motion, the dropdown's motion. */
+
+/* A dialog arrives as one piece: its panel fades and rises into place (what is inside it does not enter on its own). */
+/* Login step change: the same motion as a dropdown (see .mk-menu-motion) — fade + slide 6px, no shadow of its own. */
+.mk-step-motion {
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  transition: opacity var(--duration-base) var(--ease-standard), transform var(--duration-base) var(--ease-standard);
+}
+.mk-step-motion.open {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) { .mk-step-motion { transition: none; } }
+@keyframes mk-dialog-in { from { opacity: 0; transform: translateY(14px) scale(0.985); } to { opacity: 1; transform: none; } }
+.mk-dialog-in { animation: mk-dialog-in 420ms var(--ease-emphasis) backwards; }
+@keyframes mk-dialog-out { to { opacity: 0; transform: translateY(8px) scale(0.985); } }
+@keyframes mk-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mk-fade-out { to { opacity: 0; } }
+.mk-dialog-out { animation: mk-dialog-out 220ms var(--ease-standard) forwards; }
+.mk-backdrop-in { animation: mk-fade-in 260ms ease-out backwards; }
+.mk-backdrop-out { animation: mk-fade-out 220ms ease-in forwards; }
+@media (prefers-reduced-motion: reduce) { .mk-dialog-in, .mk-dialog-out, .mk-backdrop-in, .mk-backdrop-out { animation: none; } }
+
+
+/* ── B2C hero: ghost wordmark behind the headline, with a frosted band across its middle ── */
+.mk-b2c-ghost {
+  font-weight: 800;
+  letter-spacing: 0;
+  color: transparent;
+  background-image: linear-gradient(180deg, rgba(65, 113, 226, 0.26) 0%, rgba(65, 113, 226, 0.1) 55%, rgba(65, 113, 226, 0) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+[data-theme="dark"] .mk-b2c-ghost {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 55%, rgba(255, 255, 255, 0) 100%);
+}
+.mk-b2c-frost {
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0));
+  -webkit-mask-image: linear-gradient(to bottom, transparent 15%, #000 45%, #000 60%, transparent 90%);
+  mask-image: linear-gradient(to bottom, transparent 15%, #000 45%, #000 60%, transparent 90%);
+}
+
+/* The same wordmark over the hero photo: white fill whichever the theme. */
+.mk-b2c-ghost-photo {
+  font-weight: 800;
+  letter-spacing: 0;
+  color: #fff;
+}
+
+/* ── B2C "why" cards: the 3D art moves on hover / focus / tap (.why-card is the trigger) ── */
+.why-art *:not([transform]) { transform-box: fill-box; transform-origin: center; }
+@keyframes why-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes why-shadow { 0%, 100% { transform: scaleX(1); opacity: 0.25; } 50% { transform: scaleX(0.86); opacity: 0.15; } }
+@keyframes why-lap { to { transform: rotate(360deg); } }
+@keyframes why-pulse { 0% { transform: scale(1); opacity: 0.5; } 100% { transform: scale(1.3); opacity: 0; } }
+@keyframes why-drop { 0% { transform: translateY(0); } 28% { transform: translateY(-30px); } 58% { transform: translateY(0); } 74% { transform: translateY(-10px); } 100% { transform: translateY(0); } }
+@keyframes why-ripple { 0% { transform: scale(0.3); opacity: 0.7; } 100% { transform: scale(2.4); opacity: 0; } }
+.why-float { animation: why-float 6s ease-in-out infinite; }
+.why-shadow { animation: why-shadow 6s ease-in-out infinite; }
+.why-hand { transform-box: view-box !important; transform-origin: 100px 96px !important; }
+.why-pulse { fill: none; stroke: #35aea3; stroke-width: 3; opacity: 0; }
+.why-ripple { fill: none; stroke: #5b7be8; stroke-width: 2; animation: why-ripple 2.8s ease-out infinite; }
+.why-ripple.b { animation-delay: -1.4s; }
+.why-card-body { transition: transform 0.6s cubic-bezier(0.34, 1.4, 0.64, 1); }
+.why-shine { transform: translateX(-120px) skewX(-18deg); transition: transform 1s ease; }
+.why-ok, .why-spark { transform: scale(0); transition: transform 0.55s cubic-bezier(0.34, 1.7, 0.64, 1) 0.15s; }
+.why-coin { transform: translateY(14px); transition: transform 0.7s cubic-bezier(0.34, 1.5, 0.64, 1); }
+.why-wallet { transition: transform 0.6s cubic-bezier(0.34, 1.5, 0.64, 1); }
+.why-clock { transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+.why-card:is(:hover, :focus-visible, [data-on="true"]) .why-card-body { transform: rotate(10deg) scale(1.08); }
+.why-card:is(:hover, :focus-visible, [data-on="true"]) .why-shine { transform: translateX(220px) skewX(-18deg); }
+.why-card:is(:hover, :focus-visible, [data-on="true"]) .why-ok,
+.why-card:is(:hover, :focus-visible, [data-on="true"]) .why-spark { transform: scale(1); }
+.why-card:is(:hover, :focus-visible, [data-on="true"]) .why-coin { transform: translateY(-38px) rotate(14deg); }
+.why-card:is(:hover, :focus-visible, [data-on="true"]) .why-wallet { transform: translateY(4px) rotate(-3deg); }
+.why-card:is(:hover, :focus-visible, [data-on="true"]) .why-clock { transform: scale(1.07) rotate(-4deg); }
+.why-card:is(:hover, :focus-visible, [data-on="true"]) .why-min { animation: why-lap 1.1s cubic-bezier(0.5, 0, 0.2, 1); }
+.why-card:is(:hover, :focus-visible, [data-on="true"]) .why-pulse { animation: why-pulse 1.1s ease-out infinite; }
+.why-card:is(:hover, :focus-visible, [data-on="true"]) .why-pin { animation: why-drop 0.9s ease-out; }
+.why-card:is(:hover, :focus-visible, [data-on="true"]) .why-ripple { animation-duration: 1.3s; }
+.why-card:focus-visible { outline: 3px solid var(--color-mk-blue-500); outline-offset: 3px; }
+
+/* The picture card: drifts with the pointer, and a slow glint crosses it. */
+.why-pic { transform: translate(calc(var(--mx, 0) * -12px), calc(var(--my, 0) * -8px)) scale(1.06); transition: transform 0.3s ease-out; }
+.why-glint { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: inherit; }
+.why-glint::after { content: ""; position: absolute; top: -10%; bottom: -10%; width: 38%; left: -50%; transform: skewX(-20deg);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent); animation: why-glint 6s ease-in-out infinite 1.5s; }
+@keyframes why-glint { 0% { left: -50%; } 35%, 100% { left: 130%; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .why-float, .why-shadow, .why-ripple, .why-glint::after { animation: none !important; }
+  .why-card, .why-card * , .why-pic { transition: none !important; }
+}
+
+/* Offices art: radar rings pulse from you, a paper plane flies the request to the nearest office, and hovering the card wakes the pins. */
+@keyframes why-radar { 0% { transform: scale(0.35); opacity: 0.6; } 100% { transform: scale(2.1); opacity: 0; } }
+@keyframes why-fly { 0%, 12% { offset-distance: 0%; opacity: 0; } 20% { opacity: 1; } 70% { offset-distance: 100%; opacity: 1; } 78%, 100% { offset-distance: 100%; opacity: 0; } }
+@keyframes why-march { to { stroke-dashoffset: -22; } }
+.why-ring { animation: why-radar 4.2s ease-out infinite; }
+.why-ring.b { animation-delay: -1.4s; }
+.why-ring.c { animation-delay: -2.8s; }
+.why-plane { offset-rotate: auto; offset-distance: 0%; animation: why-fly 5s cubic-bezier(0.45, 0, 0.3, 1) infinite; }
+.why-route { animation: why-march 1.6s linear infinite; }
+.why-pin-a, .why-pin-b { transition: transform 0.6s cubic-bezier(0.34, 1.6, 0.64, 1); }
+.why-card:is(:hover, :focus-visible, [data-on="true"]) .why-pin-a { transform: translateY(-7px) scale(1.07); }
+.why-card:is(:hover, :focus-visible, [data-on="true"]) .why-pin-b { transform: translateY(-10px) scale(1.12); }
+.why-card:is(:hover, :focus-visible, [data-on="true"]) .why-ring { animation-duration: 1.8s; }
+.why-card:is(:hover, :focus-visible, [data-on="true"]) .why-route { animation-duration: 0.5s; }
+.why-card:is(:hover, :focus-visible, [data-on="true"]) .why-offices .why-ripple { animation-duration: 1.3s; }
+.why-pin-b .why-ok { transform: scale(1); }
+@media (prefers-reduced-motion: reduce) { .why-plane { animation: none !important; offset-distance: 100% !important; opacity: 1 !important; } .why-ring, .why-route { animation: none !important; } }
+
+/* The card itself: tilts towards the pointer in 3D (no lift, no shadow; the section's panel carries the shadow). */
+.why-card {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.why-card:is(:hover, :focus-visible, [data-on="true"]) {
+  transform: perspective(1000px) rotateX(calc(var(--my, 0) * -4deg)) rotateY(calc(var(--mx, 0) * 5deg)) scale(1.015);
+}
+
+/* iOS Safari zooms the page when a field under 16px gets focus (the keyboard opens). On touch screens every text field is 16px, so it never
+   zooms; pinch zoom stays available (no maximum-scale in the viewport). */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="hidden"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Header controls (logo, search form, sign-in, account, menu button): one look, the same as the language / theme switch pill and the B2B
+   topbar: the elevated fill and the lightest card shadow, no glass. The .mk-b2b-page twin outranks that page's "no shadow" reset. */
+.mk-header-pill,
+.mk-b2b-page .mk-header-pill {
+  background-color: var(--bg-elevated);
+  border: 0;
+  box-shadow: var(--shadow-card) !important;
+}
+/* A header pill that opens as a panel (the account menu, the notifications): the same lifted shadow as the search form's drop-down. */
+.mk-header-pill.mk-menu-motion.open,
+.mk-b2b-page .mk-header-pill.mk-menu-motion.open {
+  box-shadow:
+    0 24px 48px -16px rgba(15, 20, 48, 0.2),
+    0 6px 16px -6px rgba(15, 20, 48, 0.1) !important;
+}
+[data-theme="dark"] .mk-header-pill.mk-menu-motion.open,
+[data-theme="dark"] .mk-b2b-page .mk-header-pill.mk-menu-motion.open {
+  box-shadow:
+    0 24px 48px -16px rgba(0, 0, 0, 0.55),
+    0 6px 16px -6px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* Round icon buttons beside page titles (back, filters, save, share): the B2B fleet screen's back button: the elevated fill, a hairline
+   ink-200 border, ink-600 icon, and a faint ink-50 fill on hover. */
+.mk-round-btn,
+.mk-b2b-page .mk-round-btn {
+  /* The same surface as the logo pill and the search form: the header glass (75% white, its light edge, the blur). */
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.75);
+  -webkit-backdrop-filter: blur(32px) saturate(1.6);
+  backdrop-filter: blur(32px) saturate(1.6);
+  color: var(--color-mk-ink-600);
+  box-shadow: none !important;
+}
+[data-theme="dark"] .mk-round-btn,
+[data-theme="dark"] .mk-b2b-page .mk-round-btn {
+  background: color-mix(in srgb, var(--bg-elevated) 80%, transparent);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+/* Hover only where a pointer hovers (on a phone a tap would leave the fill stuck). */
+@media (hover: hover) {
+  .mk-round-btn:hover,
+  .mk-b2b-page .mk-round-btn:hover {
+    background: var(--color-mk-ink-100);
+  }
+}
+
+/* The header's own glass pills (logo, links, account, switches) the search form (in the header and the hero) and the rental-type chips above it are a little denser than the other glass surfaces: 75% white.
+   Dark mode keeps its own fill (it is !important on .mk-glass-strong). */
+header .mk-glass-strong,
+.mk-search-bar.mk-glass-strong,
+.mk-glass-strong.mk-glass-dense {
+  background-color: rgba(255, 255, 255, 0.75);
+}
+
+/* Inner screens (results, cars, offices, account, sign-in): the brand wash behind the header and the search form, so their glass has something
+   to show against. The home hero's blue (end side) and mint (start side), plus a touch of the brand violet between them (the hero gradient
+   runs violet, blue, mint), a little taller than the base bands and softer than the first pass. Dark mode keeps its own wash. */
+html:not([data-theme="dark"]) .mk-glow-page .mk-page-glow {
+  background:
+    radial-gradient(120% 100% at 85% 0%, rgba(65, 113, 226, 0.07) 0%, transparent 62%),
+    radial-gradient(100% 90% at 5% 5%, rgba(105, 218, 209, 0.07) 0%, transparent 58%),
+    radial-gradient(70% 80% at 50% 0%, rgba(127, 67, 221, 0.03) 0%, transparent 70%);
+}
+/* ...and taller than the base bands: the results, cars and offices bands reach well below the header and the form. */
+.mk-glow-page .mk-page-glow--header {
+  height: 480px;
+}
+.mk-glow-page .mk-page-glow--header.mk-page-glow--band {
+  height: 560px;
+}
+
+
+
+
+
+
+
+
+
+
+
+/* The inner B2C screens take the landing hero's background (the B2B hero's cool blue glass with a white bloom, with the Riyadh skyline faintly
+   over it, tinted blue), in the same fading band they already had. Dark mode keeps its own wash. */
+html:not([data-theme="dark"]) .mk-page-glow,
+html:not([data-theme="dark"]) .mk-glow-page .mk-page-glow {
+  /* the hero's cool blue glass, without its white bloom in the middle */
+  background:
+    radial-gradient(ellipse 75% 65% at 50% 45%, rgba(214, 233, 248, 0.9) 0%, rgba(198, 220, 238, 0.65) 50%, rgba(182, 206, 228, 0.45) 100%),
+    linear-gradient(180deg, #E2EDF7 0%, #D4E4F3 45%, #C6D9EA 100%);
+}
+html:not([data-theme="dark"]) .mk-page-glow::before,
+html:not([data-theme="dark"]) .mk-page-glow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 45%);
+  mask-image: linear-gradient(to bottom, transparent, #000 45%);
+}
+html:not([data-theme="dark"]) .mk-page-glow::before {
+  background: url("/assets/hero-sky.webp") center 80% / cover no-repeat;
+  filter: grayscale(1);
+  opacity: 0.07;
+}
+html:not([data-theme="dark"]) .mk-page-glow::after {
+  background: rgb(65, 113, 226);
+  mix-blend-mode: color;
+  opacity: 0.25;
+}
+
+/* Pop-ups of the search forms and pickers (calendar, time, place lists): a near-opaque card in light mode (as `!bg-mk-bg-elevated/95` was). */
+.mk-pop-glass {
+  background-color: color-mix(in srgb, var(--bg-elevated) 95%, transparent);
+}
+/* ...and flat in dark mode, like the form: the same plain dark surface, no glass. */
+[data-theme="dark"] .mk-glass-strong.mk-pop-glass {
+  background-color: var(--bg-elevated) !important;
+}
+
+/* The results screen: no skyline picture in its band, and the band's colour fades out to fully transparent by the lower part of the band. */
+html:not([data-theme="dark"]) .mk-page-glow.mk-page-glow--clear::before,
+html:not([data-theme="dark"]) .mk-page-glow.mk-page-glow--clear::after {
+  display: none;
+}
+.mk-page-glow.mk-page-glow--clear {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 72%);
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 72%);
+}
+/* ...and its colour starts at the top and goes out to transparent, with no white bloom in the middle of the band. */
+html:not([data-theme="dark"]) .mk-page-glow.mk-page-glow--clear,
+html:not([data-theme="dark"]) .mk-glow-page .mk-page-glow.mk-page-glow--clear {
+  background: linear-gradient(180deg, rgba(190, 213, 236, 0.85) 0%, rgba(206, 227, 245, 0.45) 45%, rgba(214, 233, 248, 0) 100%);
+}
+
+/* The phone menu's backdrop keeps the band's colour but not the skyline picture. */
+html:not([data-theme="dark"]) .mk-page-glow.mk-page-glow--plain::before,
+html:not([data-theme="dark"]) .mk-page-glow.mk-page-glow--plain::after {
+  display: none;
+}
+/* ...and it is one flat colour over the whole menu, not a gradient. */
+html:not([data-theme="dark"]) .mk-page-glow.mk-page-glow--plain {
+  height: 100%;
+  bottom: 0;
+  background: var(--bg);
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* Lighter on the inner screens (results, offices, vehicle, account, sign-in): the whole band — colour and skyline — at half strength. The phone menu's flat colour is not touched. */
+html:not([data-theme="dark"]) .mk-page-glow:not(.mk-page-glow--plain) {
+  opacity: 0.5;
+}
+
+/* The phone menu's sheet: the brand's blue, mint and violet over the page colour at 92%: just see-through enough for the blur to soften what is behind (a lower value lets a dark patch of the page show through as a smudge). */
+.mk-menu-brand {
+  background:
+    radial-gradient(90% 55% at 100% 0%, rgba(65, 113, 226, 0.34) 0%, transparent 70%),
+    radial-gradient(85% 55% at 0% 100%, rgba(105, 218, 209, 0.3) 0%, transparent 70%),
+    radial-gradient(60% 45% at 50% 50%, rgba(127, 67, 221, 0.12) 0%, transparent 75%),
+    color-mix(in srgb, var(--bg) 92%, transparent);
+}
+[data-theme="dark"] .mk-menu-brand {
+  background:
+    radial-gradient(90% 55% at 100% 0%, rgba(65, 113, 226, 0.4) 0%, transparent 70%),
+    radial-gradient(85% 55% at 0% 100%, rgba(105, 218, 209, 0.2) 0%, transparent 70%),
+    radial-gradient(60% 45% at 50% 50%, rgba(127, 67, 221, 0.16) 0%, transparent 75%),
+    color-mix(in srgb, var(--bg) 92%, transparent);
+}
+
+/* The landing hero's skyline: twelve vertical slices of one picture, each rising into place with a short stagger from the middle outward (--i is the slice's distance from the middle). */
+.mk-sky-slice {
+  background: url("/assets/hero-sky.webp") center bottom / cover no-repeat;
+  animation: mk-sky-slice-in 1100ms var(--ease-emphasis) backwards;
+  animation-delay: calc(240ms + var(--i, 0) * 70ms);
+}
+@keyframes mk-sky-slice-in {
+  from { opacity: 0; transform: translateY(2.5rem); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mk-sky-slice { animation: none; }
+}
