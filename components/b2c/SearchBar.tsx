@@ -7,6 +7,8 @@ import { DropdownPortal } from "@/components/ui/DropdownPortal";
 import { MONTHS_AR, MONTHS_EN } from "@/components/ui/dateGridUtils";
 import { useDropdownPlacement } from "@/components/ui/useDropdownPlacement";
 import { baseCity, CATEGORY_LABEL, CITIES, distanceKm, OTHER_SAUDI_CITIES } from "@/lib/b2c/data";
+import { suggestPlaces, type PlaceSuggestion } from "@/lib/b2c/locations";
+import { isApiAbortError } from "@/lib/b2c/api";
 import { serviceDates, useChauffeurSearch } from "@/lib/b2c/chauffeur-trip";
 import { MapPinPicker } from "./MapPinPicker";
 import { DeliveryFeeNote } from "./DeliveryFeeNote";
@@ -153,18 +155,58 @@ function ReturnCityField({
   const rankOf = (c: Spot) => (c.en.toLowerCase().startsWith(q) || c.ar.startsWith(q) ? 0 : 1) * 10 + KIND_RANK[c.kind] + (c.soon ? 4 : 0);
   // Typing: a short list of what matches. Opening a field that holds a place: everything in that place's city (the city, its airport, train station).
   const browsing = (sheet ? !sheetText.trim() : !typed) && chosen ? baseCity(chosen.value) : null;
+  const suggesting = !browsing && !q;
+  // Live city suggestions while typing — debounced, latest-only and keyed to
+  // the query they answered; a failure falls back to the local list.
+  const [remote, setRemote] = useState<{ for: string; items: PlaceSuggestion[] | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const seq = useRef(0);
+  useEffect(() => {
+    if (!q || browsing) return;
+    const id = ++seq.current;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => {
+      setBusy(true);
+      suggestPlaces({ q, limit: 10, placeTypes: ["City"], signal: ctrl.signal })
+        .then((items) => {
+          if (id === seq.current) setRemote({ for: q, items });
+        })
+        .catch((err) => {
+          if (id === seq.current && !isApiAbortError(err)) setRemote({ for: q, items: null });
+        })
+        .finally(() => {
+          if (id === seq.current) setBusy(false);
+        });
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [q, browsing]);
+  // An API item resolves to a local row by name so the picked place keeps its
+  // catalogue value; an unknown name shows as "coming soon" — not selectable.
+  const apiSpot = (p: PlaceSuggestion): Spot =>
+    spots.find(
+      (c) => c.kind === "city" && (c.en.toLowerCase() === p.nameEn.toLowerCase() || c.ar === p.nameAr),
+    ) ?? { value: `place-${p.placeId}`, en: p.nameEn, ar: p.nameAr, kind: "city", soon: true };
+  const localTyped = q
+    ? spots
+        .filter((c) => c.en.toLowerCase().includes(q) || c.ar.includes(q))
+        .sort((a, b) => rankOf(a) - rankOf(b))
+    : [];
+  const remoteItems = remote?.for === q ? remote.items : null;
   const matches = browsing
     ? spots.filter((c) => baseCity(c.value) === browsing).sort((a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind])
     : q
-      ? spots
-          .filter((c) => c.en.toLowerCase().includes(q) || c.ar.includes(q))
-          .sort((a, b) => rankOf(a) - rankOf(b))
-          .slice(0, 5)
+      ? remoteItems
+        ? [...remoteItems.filter((p) => p.placeType === "City").map(apiSpot), ...localTyped.filter((c) => c.kind !== "city")]
+            .sort((a, b) => rankOf(a) - rankOf(b))
+            .slice(0, 8)
+        : localTyped.slice(0, 5)
       : // Nothing typed and nothing chosen yet: every city as a suggestion, each followed by its airport, train station.
         spots
           .filter((c) => c.kind === "city" && !c.soon)
           .flatMap((city) => [city, ...spots.filter((c) => c.kind !== "city" && baseCity(c.value) === city.value).sort((a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind])]);
-  const suggesting = !browsing && !q;
   // The pick-up field also offers the customer's own location: the nearest city to where they are.
   const [geo, setGeo] = useState<"idle" | "busy" | "failed">("idle");
   // The pick-up field can also take a pin on the map (the nearest city, as with "use my location"): the List / Map switch swaps what the panel (or the
@@ -266,7 +308,8 @@ function ReturnCityField({
         </li>
       )}
       {suggesting && matches.length > 0 && <li role="presentation" className="mk-caption px-3 pb-1 pt-3 font-semibold text-mk-ink-500">{T("Suggested cities", "مدن مقترحة", ar)}</li>}
-      {q && matches.length === 0 && <li className="mk-body-sm px-3 py-2 text-mk-ink-500">{T("No matching place", "لا يوجد مكان مطابق", ar)}</li>}
+      {q && busy && <li className="mk-caption flex items-center gap-2 px-3 py-2 text-mk-ink-500"><LoaderCircle size={14} className="animate-spin" aria-hidden="true" />{T("Searching…", "جارٍ البحث…", ar)}</li>}
+      {q && !busy && matches.length === 0 && <li className="mk-body-sm px-3 py-2 text-mk-ink-500">{T("No matching place", "لا يوجد مكان مطابق", ar)}</li>}
       {matches.map((c) => {
         const Icon = c.kind === "airport" ? Plane : c.kind === "station" ? TrainFront : Building2;
         const where = cityOf(c);

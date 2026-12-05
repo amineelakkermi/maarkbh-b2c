@@ -12,12 +12,26 @@ import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { LostPhoneHelpModal } from "@/components/b2c/AccountSettings";
 import { CustomerDataFields } from "@/components/b2c/CustomerDataFields";
 import {
+  LICENSE_PHOTO_KEY,
   normalizeMobile,
   validateCustomer,
   type CustomerForm,
   type CustomerType,
 } from "@/lib/b2c/customer";
-import { DEMO_ACCOUNT, DEMO_MOBILE, useCustomer } from "@/lib/b2c/session";
+import { refreshCustomerSession, useCustomer } from "@/lib/b2c/session";
+import { isApiHttpError } from "@/lib/b2c/api";
+import {
+  buildProfileCompletionDto,
+  buildRegisterDto,
+  getMyProfile,
+  isMobileAlreadyRegistered,
+  isNotRegistered,
+  loginOtp,
+  putMyProfile,
+  registerCustomer,
+  sendLoginOtp,
+  uploadLicenseImage,
+} from "@/lib/b2c/auth-client";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 
 const T = (en: string, ar: string, isAr: boolean) => (isAr ? ar : en);
@@ -39,7 +53,7 @@ function LoginForm() {
   const { dir } = useAdmin();
   const router = useRouter();
   const params = useSearchParams();
-  const { customer, signIn } = useCustomer();
+  useCustomer();
   // Where to go back to after signing in: the page the customer opened sign-in from (same-site paths only).
   const rawNext = params.get("next");
   const next =
@@ -75,11 +89,14 @@ function LoginForm() {
   const [mobile, setMobile] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [lostHelp, setLostHelp] = useState(false);
+  const [sending, setSending] = useState(false);
+  // The TTL the backend reported for the code it sent (drives the code step's timer).
+  const [otpSeconds, setOtpSeconds] = useState<number>();
   const [mobileFieldRef, shakeMobile] = useShake<HTMLDivElement>();
 
   const normalized = normalizeMobile(mobile);
 
-  function submitMobile(e: React.FormEvent) {
+  async function submitMobile(e: React.FormEvent) {
     e.preventDefault();
     if (!normalized) {
       setError(
@@ -92,41 +109,165 @@ function LoginForm() {
       shakeMobile();
       return;
     }
-    setError(null);
-    setStep("otp");
+    setSending(true);
+    try {
+      const { expiresInSeconds } = await sendLoginOtp(normalized);
+      setError(null);
+      setOtpSeconds(expiresInSeconds);
+      setStep("otp");
+    } catch (err) {
+      // The documented signal for a number with no account: switch to registration.
+      if (isNotRegistered(err)) {
+        setMode("register");
+        setProfile((f) => ({ ...f, phone: normalized }));
+        setError(null);
+        setStep("register");
+      } else {
+        setError(
+          isApiHttpError(err) &&
+            (err.code === "B2C.RateLimited" || err.code === "B2C.OtpLocked")
+            ? T(
+                "Too many attempts — try again later.",
+                "محاولات كثيرة — حاول لاحقاً.",
+                ar,
+              )
+            : T(
+                "The code could not be sent — try again.",
+                "تعذّر إرسال الرمز — حاول مجدداً.",
+                ar,
+              ),
+        );
+        shakeMobile();
+      }
+    } finally {
+      setSending(false);
+    }
   }
 
-  /** The code was accepted: sign in (or create the account) and go back to where the customer came from. */
-  function finishSignIn() {
+  /** The code was accepted: verify already created the server session — hydrate
+   *  the profile through it. Registration only completes the profile when the
+   *  backend says it is incomplete and the required data is at hand. */
+  async function finishSignIn() {
     if (mode === "register") {
-      // The number is verified: the account is "created" here, in the browser, with the details entered on the first step.
-      signIn({ mobile: normalized ?? "", type: custType, form: profile });
-      router.push(next);
-      return;
+      const me = await getMyProfile().catch(() => null);
+      if (me && me.isProfileComplete === false) {
+        const completion = buildProfileCompletionDto({ type: custType, form: profile });
+        if (completion) await putMyProfile(completion).catch(() => {});
+      }
     }
-    // Signing in: the demo number opens the test account; otherwise keep the details already saved for this number.
-    if (normalized === DEMO_MOBILE) {
-      signIn(DEMO_ACCOUNT);
-    } else {
-      signIn({
-        mobile: normalized ?? "",
-        ...(customer?.mobile === normalized
-          ? { type: customer?.type, form: customer?.form }
-          : {}),
-      });
-    }
+    await refreshCustomerSession().catch(() => null);
     router.push(next);
   }
 
-  // Registration: the details (with the mobile number) first, then the number is verified with the code.
-  function submitRegister(e: React.FormEvent) {
+  /** Backend 422 fields → this form's keys (the rest fall back to the general error). */
+  function registerFieldErrors(err: unknown): boolean {
+    if (!isApiHttpError(err) || !err.fieldErrors) return false;
+    const ID_KEYS: Record<CustomerType, string> = {
+      saudi: "idNo",
+      resident: "iqamaNo",
+      gcc: "gccIdNo",
+      visitor: "passportNo",
+    };
+    const EXP_KEYS: Record<CustomerType, string> = {
+      saudi: "licExp",
+      resident: "iqamaExp",
+      gcc: "gccIdExp",
+      visitor: "passportExp",
+    };
+    const MAP: Record<string, string> = {
+      mobile: "phone",
+      firstName: "first",
+      lastName: "last",
+      birthDate: "dob",
+      hijriBirthDate: "dob",
+      email: "email",
+      nationalityName: "nationality",
+      passportNumber: "passportNo",
+      licenseExpiryDate: "licExp",
+      licenseNumber: "licNo",
+      licenseAttachmentId: LICENSE_PHOTO_KEY,
+      idNumber: ID_KEYS[custType],
+      identityExpiryDate: EXP_KEYS[custType],
+      identityType: ID_KEYS[custType],
+    };
+    const mapped: Record<string, string> = {};
+    for (const [field, msgs] of Object.entries(err.fieldErrors)) {
+      const key = MAP[field];
+      if (key && msgs.length) mapped[key] = msgs[0];
+    }
+    if (!Object.keys(mapped).length) return false;
+    setProfileErrors((e) => ({ ...e, ...mapped }));
+    return true;
+  }
+
+  // Registration: the details (with the mobile number) first, then the number
+  // is verified with the code — the account only exists after verify.
+  async function submitRegister(e: React.FormEvent) {
     e.preventDefault();
     const errs = validateCustomer(custType, profile, ar, true);
     setProfileErrors(errs);
     if (Object.values(errs).some(Boolean)) return;
-    setMobile(profile.phone ?? "");
-    setError(null);
-    setStep("otp");
+    const mobile = normalizeMobile(profile.phone ?? "");
+    if (!mobile) return;
+    setSending(true);
+    try {
+      // A licence photo chosen in the form uploads first; its id joins the register body.
+      const licenseAttachmentId = profile[LICENSE_PHOTO_KEY]
+        ? await uploadLicenseImage(profile[LICENSE_PHOTO_KEY])
+        : null;
+      const dto = buildRegisterDto({ type: custType, form: profile, mobile });
+      dto.licenseAttachmentId = licenseAttachmentId;
+      const { expiresInSeconds } = await registerCustomer(dto);
+      setMobile(mobile);
+      setOtpSeconds(expiresInSeconds);
+      setError(null);
+      setStep("otp");
+    } catch (err) {
+      if (isMobileAlreadyRegistered(err)) {
+        // The documented handoff: this number has an account — sign in instead.
+        setMode("login");
+        setMobile(mobile);
+        setStep("mobile");
+        setError(
+          T(
+            "This number already has an account — sign in instead.",
+            "هذا الرقم لديه حساب — سجّل الدخول بدلاً منه.",
+            ar,
+          ),
+        );
+      } else if (!registerFieldErrors(err)) {
+        setError(
+          isApiHttpError(err) && err.code === "B2C.LicenseAttachmentInvalid"
+            ? T(
+                "The licence photo expired — attach it again.",
+                "انتهت صلاحية صورة الرخصة — أرفقها مجدداً.",
+                ar,
+              )
+            : isApiHttpError(err) && err.code === "B2C.OtpSendFailed"
+              ? T(
+                  "The code could not be sent — try again.",
+                  "تعذّر إرسال الرمز — حاول مجدداً.",
+                  ar,
+                )
+            : isApiHttpError(err) &&
+                (err.code === "B2C.OtpLocked" ||
+                  err.code === "B2C.OtpDailyLimit" ||
+                  err.status === 429)
+              ? T(
+                  "Too many attempts — try again later.",
+                  "محاولات كثيرة — حاول لاحقاً.",
+                  ar,
+                )
+              : T(
+                  "Registration could not be completed — try again.",
+                  "تعذّر إتمام التسجيل — حاول مجدداً.",
+                  ar,
+                ),
+        );
+      }
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
@@ -194,8 +335,11 @@ function LoginForm() {
                     type="submit"
                     size="lg"
                     className="w-full"
+                    disabled={sending}
                   >
-                    {T("Send code", "أرسل الرمز", ar)}
+                    {sending
+                      ? T("Sending…", "جارٍ الإرسال…", ar)
+                      : T("Send code", "أرسل الرمز", ar)}
                   </Button>
 
                   <AuthNote ar={ar} />
@@ -219,6 +363,8 @@ function LoginForm() {
                   ar={ar}
                   mobile={normalized}
                   submitLabel={T("Verify & sign in", "تحقق وسجّل الدخول", ar)}
+                  otp={loginOtp}
+                  initialExpirySeconds={otpSeconds}
                   onChangeNumber={() => {
                     setStep(mode === "register" ? "register" : "mobile");
                     setError(null);
@@ -262,8 +408,20 @@ function LoginForm() {
                     showPhone
                     ar={ar}
                   />
-                  <Button type="submit" size="lg" className="w-full">
-                    {T("Continue", "متابعة", ar)}
+                  {error && (
+                    <p className="mk-caption text-center text-mk-danger">
+                      {error}
+                    </p>
+                  )}
+                  <Button
+                    type="submit"
+                    size="lg"
+                    className="w-full"
+                    disabled={sending}
+                  >
+                    {sending
+                      ? T("Registering…", "جارٍ التسجيل…", ar)
+                      : T("Continue", "متابعة", ar)}
                   </Button>
                   <p className="mk-body-sm border-t border-mk-border pt-8 text-center text-mk-ink-600">
                     {T("Already have an account?", "لديك حساب بالفعل؟", ar)}{" "}

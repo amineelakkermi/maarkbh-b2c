@@ -745,7 +745,8 @@ function WhySection() {
           onPointerMove={onMove}
           onPointerLeave={onLeave}
           onClick={onTap}
-          className={`why-card flex w-full flex-col !border-transparent transition-transform duration-300 ${art ? "justify-end !border-0" : "min-h-[10.5rem] justify-start md:min-h-[15rem]"} relative overflow-hidden !rounded-[28px] !p-5 md:!rounded-[36px] md:!p-8`}
+          className={`why-card flex w-full flex-col !border-transparent transition-transform duration-300 ${art ? "justify-end !border-0" : "min-h-[10.5rem] justify-start md:min-h-[15rem]"} relative overflow-hidden
+           !rounded-[28px] !p-5 md:!rounded-[36px] md:!p-8`}
         >
           {art && (
             <div aria-hidden="true" className="why-pic pointer-events-none absolute inset-x-0 top-0 h-[74%]">

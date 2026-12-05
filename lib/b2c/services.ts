@@ -1,13 +1,7 @@
 /* B2C service boundaries — the seam between the UI and its data providers.
- *
- * Every member delegates to the MOCK providers in lib/b2c/* today (an
- * in-memory catalogue plus localStorage-backed stores; there is no backend
- * and no app/api layer yet). When the real APIs land, the same surfaces are
- * re-implemented with fetch calls — the UI keeps calling these operations,
- * or the modules the services expose, unchanged.
- *
- * No endpoints are defined here on purpose: backend contracts are not known
- * yet, so the boundaries describe capabilities, not URLs.
+ * Everything delegates to the mock providers in lib/b2c/*; when real APIs
+ * land, the same surfaces are re-implemented on the `./api` client, which
+ * calls same-origin `/api/*` route handlers forwarding to B2C_BACKEND_URL.
  */
 
 import * as catalogue from "./data";
@@ -24,6 +18,9 @@ import * as chauffeur from "./chauffeur";
 import * as chauffeurTrip from "./chauffeur-trip";
 import * as payments from "./payments";
 import * as otp from "./otp";
+import * as authClient from "./auth-client";
+import * as locations from "./locations";
+import * as vehicles from "./vehicles";
 
 /** Vehicle catalogue + search/availability: the listings every screen reads. */
 export const catalogueService = {
@@ -47,6 +44,18 @@ export const catalogueService = {
   carPlate: catalogue.carPlate,
   listingReturnsAt: catalogue.listingReturnsAt,
   heldListingIds: requests.heldListingIds,
+} as const;
+
+/** Location typeahead — the first member backed by the real API (`/api/locations/suggest`). */
+export const locationsService = {
+  suggest: locations.suggestPlaces,
+} as const;
+
+/** Vehicle search — `POST /api/vehicles/search`. Not yet deployed on the
+ *  backend (live probe: 404) and its response schema is undocumented, so the
+ *  result stays `unknown`; do not wire the UI until the contract is verified. */
+export const vehiclesService = {
+  search: vehicles.searchVehicles,
 } as const;
 
 /** Rental offices, their branches, hours and geo/delivery quotes. */
@@ -118,7 +127,7 @@ export const bookingService = {
   setForegroundRequest: requests.setForegroundRequest,
 } as const;
 
-/** Customer authentication: the signed-in session (mock OTP lives in otpService). */
+/** Customer authentication: the signed-in session + the real login/register API calls. */
 export const authService = {
   useCustomer: session.useCustomer,
   isSignedIn: session.isSignedIn,
@@ -127,9 +136,18 @@ export const authService = {
   deleteAccount: session.deleteAccount,
   mobileTaken: session.mobileTaken,
   normalizeMobile: customer.normalizeMobile,
+  refreshCustomerSession: session.refreshCustomerSession,
+  getMyProfile: authClient.getMyProfile,
+  putMyProfile: authClient.putMyProfile,
+  buildProfileCompletionDto: authClient.buildProfileCompletionDto,
+  registerCustomer: authClient.registerCustomer,
+  buildRegisterDto: authClient.buildRegisterDto,
+  uploadLicenseImage: authClient.uploadLicenseImage,
+  isMobileAlreadyRegistered: authClient.isMobileAlreadyRegistered,
 } as const;
 
-/** OTP verification (mock — any complete code passes; replace the provider, not the UI). */
+/** OTP verification: the mock provider (requestOtp/verifyOtp) stays for the
+ *  flows still without a backend; the login flow uses the real provider. */
 export const otpService = {
   requestOtp: otp.requestOtp,
   verifyOtp: otp.verifyOtp,
@@ -139,6 +157,10 @@ export const otpService = {
   validSeconds: otp.OTP_VALID_SECONDS,
   maxResends: otp.OTP_MAX_RESENDS,
   lockSeconds: otp.OTP_LOCK_SECONDS,
+  sendLoginOtp: authClient.sendLoginOtp,
+  verifyLoginOtp: authClient.verifyLoginOtp,
+  loginOtp: authClient.loginOtp,
+  isNotRegistered: authClient.isNotRegistered,
 } as const;
 
 /** Customer profile: the form schema, validation and derived display names. */

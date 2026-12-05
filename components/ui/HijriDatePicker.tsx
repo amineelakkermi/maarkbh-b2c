@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Select, type SelectVariant } from "./Select";
 
 const T = (en: string, ar: string, isAr: boolean) => (isAr ? ar : en);
@@ -23,17 +23,27 @@ export const HIJRI_MONTHS = [
 export const HIJRI_YEAR_MIN = 1350;
 export const HIJRI_YEAR_MAX = 1447;
 
+const parse = (v: string): { y?: number; m?: number; d?: number } =>
+  v.length === 8
+    ? { y: parseInt(v.slice(0, 4), 10), m: parseInt(v.slice(4, 6), 10), d: parseInt(v.slice(6, 8), 10) }
+    : {};
+
 export function HijriDatePicker({ value, onChange, ar, variant = "default", label }: { value: string; onChange: (v: string) => void; ar: boolean; variant?: SelectVariant; label?: ReactNode }) {
-  const y = value.length === 8 ? parseInt(value.slice(0, 4), 10) : undefined;
-  const m = value.length === 8 ? parseInt(value.slice(4, 6), 10) : undefined;
-  const d = value.length === 8 ? parseInt(value.slice(6, 8), 10) : undefined;
+  // `value` only ever holds a complete date; the day/month/year picked so far
+  // live here so a partial selection still shows in the selects.
+  const [parts, setParts] = useState(() => parse(value));
+  const prev = useRef(value);
+  useEffect(() => {
+    if (value.length === 8) setParts(parse(value));
+    else if (prev.current !== value) setParts({}); // cleared from outside (e.g. the Gregorian field was emptied)
+    prev.current = value;
+  }, [value]);
+
+  const { y, m, d } = parts;
 
   const compose = (ny?: number, nm?: number, nd?: number) => {
-    if (!ny || !nm || !nd) {
-      onChange("");
-      return;
-    }
-    onChange(`${ny}${String(nm).padStart(2, "0")}${String(nd).padStart(2, "0")}`);
+    setParts({ y: ny, m: nm, d: nd });
+    onChange(ny && nm && nd ? `${ny}${String(nm).padStart(2, "0")}${String(nd).padStart(2, "0")}` : "");
   };
 
   return (

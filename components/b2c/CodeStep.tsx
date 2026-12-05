@@ -13,6 +13,7 @@ import {
   requestOtp,
   verifyOtp,
 } from "@/lib/b2c/otp";
+import type { OtpProvider } from "@/lib/b2c/auth-client";
 
 const T = (en: string, ar: string, isAr: boolean) => (isAr ? ar : en);
 
@@ -28,6 +29,8 @@ export function CodeStep({
   onVerified,
   onChangeNumber,
   onHelp,
+  otp,
+  initialExpirySeconds,
 }: {
   ar: boolean;
   /** The Saudi mobile the code went to, 9 digits. */
@@ -39,10 +42,19 @@ export function CodeStep({
   /** Back to typing the number; left out where it can't be changed here. */
   onChangeNumber?: () => void;
   onHelp?: () => void;
+  /** Real provider: the code was already sent by the caller, so the step only
+   *  re-sends on demand and verifies. Absent → the mock provider sends on mount. */
+  otp?: OtpProvider;
+  /** TTL from the caller's send result (used only with `otp`). */
+  initialExpirySeconds?: number;
 }) {
   const [digits, setDigits] = useState<string[]>(Array(CODE_LENGTH).fill(""));
   const [now, setNow] = useState(() => Date.now());
-  const [expiresAt, setExpiresAt] = useState(() => requestOtp(mobile).expiresAt);
+  const [expiresAt, setExpiresAt] = useState(() =>
+    otp
+      ? Date.now() + (initialExpirySeconds ?? VALID_SECONDS) * 1000
+      : requestOtp(mobile).expiresAt,
+  );
   const [resends, setResends] = useState(0);
   const [lockedUntil, setLockedUntil] = useState(() => otpLockedUntil(mobile));
   const [error, setError] = useState("");
@@ -90,6 +102,28 @@ export function CodeStep({
       setLockedUntil(until);
       return;
     }
+    if (otp) {
+      otp
+        .requestOtp(mobile)
+        .then(({ expiresInSeconds }) => {
+          setResends((n) => n + 1);
+          setNow(Date.now());
+          setExpiresAt(Date.now() + expiresInSeconds * 1000);
+          setDigits(Array(CODE_LENGTH).fill(""));
+          setError("");
+          refs.current[0]?.focus();
+        })
+        .catch(() =>
+          setError(
+            T(
+              "The code could not be sent — try again.",
+              "تعذّر إرسال الرمز — حاول مجدداً.",
+              ar,
+            ),
+          ),
+        );
+      return;
+    }
     setResends((n) => n + 1);
     setNow(Date.now());
     setExpiresAt(requestOtp(mobile).expiresAt);
@@ -105,10 +139,10 @@ export function CodeStep({
       setError(T("This code has expired — request a new one.", "انتهت صلاحية الرمز — اطلب رمزاً جديداً.", ar));
       return;
     }
-    // The provider verifies the code (the mock accepts any complete one). Replace inside lib/b2c/otp.ts, not here.
+    // The provider verifies the code (the mock accepts any complete one; the real one hits the backend).
     setBusy(true);
     const token = (verifying.current = Date.now());
-    verifyOtp(mobile, code)
+    (otp?.verifyOtp ?? verifyOtp)(mobile, code)
       .then(() => {
         if (verifying.current !== token) return;
         verifying.current = undefined;

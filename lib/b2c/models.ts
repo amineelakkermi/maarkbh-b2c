@@ -14,6 +14,7 @@
  *   lib/b2c/notifications.ts   customer notifications
  *   lib/b2c/chauffeur.ts       chauffeur search values
  *   lib/b2c/chauffeur-trip.ts  chauffeur search record and priced trip
+ *   lib/b2c/vehicles.ts        vehicle search request (Postman contract)
  *   lib/b2c/payments.ts        payment methods and outcomes
  */
 
@@ -48,6 +49,10 @@ export type {
 } from "./fleet";
 
 export type { ExtraService, ListingPolicies } from "./policies";
+
+export type { PlaceType, PlaceSuggestion } from "./locations";
+
+export type { VehicleSearchRequest } from "./vehicles";
 
 export type {
   // Booking requests

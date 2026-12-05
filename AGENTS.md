@@ -1,9 +1,11 @@
 # Maarkbh — working notes
 
-Next.js 16 (Turbopack) + React 19 + TypeScript + Tailwind 4 prototype. All state
-is mock: in-memory module stores + localStorage/sessionStorage. There is **no**
-backend, no `app/api`, and no live `fetch` in app code (`lib/tajeer.ts` fetch
-calls are commented out stubs).
+Next.js 16 (Turbopack) + React 19 + TypeScript + Tailwind 4 prototype. Domain
+state is still mock: in-memory module stores + localStorage/sessionStorage
+(`lib/tajeer.ts` fetch calls are commented out stubs). A real backend
+transport layer now exists: `app/api/*` route handlers forward allowlisted
+requests to the B2C backend (`B2C_BACKEND_URL`) — see "B2C API transport"
+below. Customer auth is not implemented yet; OTP/session remain mock-backed.
 
 ## Surfaces
 
@@ -18,6 +20,14 @@ calls are commented out stubs).
 Note: the customer↔office live demo is gone with the employee app — new
 booking requests now stay in "sent" state (seeded mock requests still show
 the other states).
+
+### Backend API Integration Rules
+
+- Integrate only backend endpoints that currently exist and are documented.
+- Do not invent, assume, or implement substitutes for missing backend endpoints.
+- Do not create frontend API routes that imitate missing backend endpoints.
+- Keep frontend-side infrastructure limited to what is technically necessary for secure API communication and session management.
+- When a required endpoint or contract is missing, document the limitation instead of making assumptions.
 
 ## B2C data layer
 
@@ -37,8 +47,37 @@ the real API):
 | `payments.ts` | payment methods + mock gateway charge |
 | `reviews.ts` / `notifications.ts` / `favorites.ts` | reviews, derived notifications, saved cars |
 | `chauffeur.ts` / `chauffeur-trip.ts` | chauffeur search + priced trip |
+| `locations.ts` | location typeahead — **real** API (`/locations/suggest`) |
 | `models.ts` | domain-model type barrel (`@/lib/b2c/models`) |
 | `services.ts` | service-boundary facade grouping the providers above |
+
+## B2C API transport
+
+HTTP goes through `lib/b2c/api/` only (never fetch in components): the browser
+calls same-origin `/api/*`, and `app/api/[...path]/route.ts` +
+`app/api/health/route.ts` forward allowlisted routes verbatim to
+`$B2C_BACKEND_URL` (server-only env — see `.env.example`). `allowed-routes.ts`
+already covers the auth endpoints (`/auth/otp/*`, `/auth/register`,
+`/auth/refresh`, `/me`). Services pass backend paths without the `/api`
+prefix; `{ data, message }` envelopes are unwrapped and backend `code` errors
+are preserved on `ApiHttpError`. Customer auth is cookie-based: the dedicated
+`app/api/auth/otp/verify` handler stores the token pair server-side
+(`lib/b2c/auth/` — session store + opaque `mk_b2c_session` cookie) and the
+forwarder attaches Bearer + transparently refreshes on authenticated routes
+(`authenticated-routes.ts`; `/api/me` today). Tokens never reach the browser;
+a client-supplied `Authorization` is never forwarded. Details:
+`lib/b2c/api/README.md`, tests via `npm run test:api`.
+
+## B2B ↔ B2C boundaries
+
+The B2C app talks **only** to the B2C API (`Maarkbh.B2C.API`). The separate
+B2B repo (`../maarkbh-b2b`, read-only reference) hosts the Office app +
+Super Admin and the Office API, where platform OTP channel settings
+(`/api/admin/b2c/otp-channels`) live — never call those from here.
+Architecture, endpoint contracts, and open questions:
+`docs/architecture/B2B-B2C-INTEGRATION-CONTEXT.md`. Backend contract source
+of truth: `docs/api/b2c-week1-week2-api-guide.md` (then the B2C Postman
+collection in `docs/api/`).
 
 Shared deps B2C transitively needs: `lib/data.ts` (fleet catalogue, BOOKINGS,
 CLIENTS, OFFICE_NAME), `lib/handover.ts` (via requests), `lib/cancellation.ts`
@@ -57,3 +96,5 @@ CLIENTS, OFFICE_NAME), `lib/handover.ts` (via requests), `lib/cancellation.ts`
 - `npm start` then check `/b2c`, `/b2c/search`, `/b2c/login`, `/b2c/account`,
   `/b2c/chauffeur`, `/b2c/cars/<model>[/offices|/<listing>]`,
   `/b2c/offices/<office>`, `/b2c/contracts/<id>`.
+
+

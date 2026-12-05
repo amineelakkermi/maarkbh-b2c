@@ -7,12 +7,14 @@ import { CodeStep } from "@/components/b2c/CodeStep";
 import { AuthHeading, AuthNote, AuthSheet, AuthSwitch } from "@/components/b2c/AuthSheet";
 import { LostPhoneHelpModal } from "@/components/b2c/AccountSettings";
 import { normalizeMobile } from "@/lib/b2c/customer";
-import { DEMO_ACCOUNT, DEMO_MOBILE, type CustomerSession } from "@/lib/b2c/session";
+import { refreshCustomerSession, type CustomerSession } from "@/lib/b2c/session";
+import { isApiHttpError } from "@/lib/b2c/api";
+import { isNotRegistered, loginOtp, sendLoginOtp } from "@/lib/b2c/auth-client";
 
 const T = (en: string, ar: string, isAr: boolean) => (isAr ? ar : en);
 
 /** The sign-in (mobile number, then the code) inside a dialog, so a returning customer doesn't leave the booking.
- *  Same rule as the sign-in page: no auth backend yet, any complete code passes. */
+ *  Same rule as the sign-in page: the real B2C APIs (send → verify → /api/me). */
 export function InlineSignIn({
   ar,
   onSignedIn,
@@ -32,35 +34,61 @@ export function InlineSignIn({
   const [step, setStep] = useState<"mobile" | "otp">("mobile");
   const [mobile, setMobile] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [otpSeconds, setOtpSeconds] = useState<number>();
   const normalized = normalizeMobile(mobile);
 
-  function sendCode(e: React.FormEvent) {
+  async function sendCode(e: React.FormEvent) {
     e.preventDefault();
     if (!normalized) {
       setError(T("Enter a valid Saudi mobile number, e.g. 05XXXXXXXX", "أدخل رقم جوال سعودي صحيح، مثال: 05XXXXXXXX", ar));
       return;
     }
-    setError(null);
-    setStep("otp");
-    onCodeStep?.(true);
+    setSending(true);
+    try {
+      const { expiresInSeconds } = await sendLoginOtp(normalized);
+      setError(null);
+      setOtpSeconds(expiresInSeconds);
+      setStep("otp");
+      onCodeStep?.(true);
+    } catch (err) {
+      // The documented signal for a number with no account: complete the details instead.
+      if (isNotRegistered(err)) onNew();
+      else
+        setError(
+          isApiHttpError(err) &&
+            (err.code === "B2C.RateLimited" || err.code === "B2C.OtpLocked")
+            ? T("Too many attempts — try again later.", "محاولات كثيرة — حاول لاحقاً.", ar)
+            : T("The code could not be sent — try again.", "تعذّر إرسال الرمز — حاول مجدداً.", ar),
+        );
+    } finally {
+      setSending(false);
+    }
   }
 
   const [help, setHelp] = useState(false);
 
-  // The code step is the same one as on the sign-in page.
+  // The code step is the same one as on the sign-in page (real provider).
   if (step === "otp" && normalized)
     return (
       <AuthSheet backRow>
         <CodeStep
           ar={ar}
           mobile={normalized}
+          otp={loginOtp}
+          initialExpirySeconds={otpSeconds}
           onChangeNumber={() => {
             setStep("mobile");
             setError(null);
             onCodeStep?.(false);
           }}
           submitLabel={T("Verify & sign in", "تحقق وسجّل الدخول", ar)}
-          onVerified={() => onSignedIn(normalized === DEMO_MOBILE ? DEMO_ACCOUNT : { mobile: normalized })}
+          onVerified={() => {
+            // Verify already created the server session; hydrate the profile through it.
+            refreshCustomerSession()
+              .catch(() => null)
+              .then((c) => onSignedIn(c ?? { mobile: normalized }));
+          }}
           onHelp={() => setHelp(true)}
         />
         <LostPhoneHelpModal open={help} onClose={() => setHelp(false)} ar={ar} />
@@ -92,8 +120,8 @@ export function InlineSignIn({
             error={error ?? undefined}
             autoFocus
           />
-          <Button type="submit" size="lg" className="mt-1 w-full">
-            {T("Send code", "أرسل الرمز", ar)}
+          <Button type="submit" size="lg" className="mt-1 w-full" disabled={sending}>
+            {sending ? T("Sending…", "جارٍ الإرسال…", ar) : T("Send code", "أرسل الرمز", ar)}
           </Button>
         </form>
         <AuthNote ar={ar} />

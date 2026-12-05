@@ -32,6 +32,10 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# B2C API client unit-test output (tsc -p tsconfig.test.json)
+/.test-build/
 
 # vercel
 .vercel

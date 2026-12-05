@@ -1,0 +1,19 @@
+{
+  "//": "Compiles lib/b2c/api (incl. client.test.ts) to CommonJS in .test-build/ so `node --test` can run the API-client unit tests without adding a test dependency. Not part of the app build.",
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2022", "dom"],
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "types": ["node"],
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "noEmit": false,
+    "rootDir": ".",
+    "outDir": ".test-build"
+  },
+  "include": ["lib/b2c/api/**/*.ts", "lib/b2c/auth/**/*.ts", "lib/b2c/auth-client*.ts", "lib/b2c/locations*.ts", "lib/b2c/vehicles*.ts", "app/api/**/*.ts"],
+  "exclude": ["node_modules"]
+}

@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { CustomerForm, CustomerType } from "@/lib/b2c/customer";
 import type { OfficeKey } from "@/lib/b2c/data";
+import { isApiHttpError } from "@/lib/b2c/api";
+import { getMyProfile, profileToSession } from "@/lib/b2c/auth-client";
 
 // The signed-in customer, kept in the browser until a real auth backend exists (the login page accepts any code). It is
 // what the headers show as "my account" and what the booking request pre-fills from.
@@ -21,6 +23,8 @@ export type CustomerSession = {
   displayName?: string;
   /** The customer's platform ID. Stays the same across sign-ins and a phone change; a deleted account that registers again gets a new one. */
   userId?: string;
+  /** True when this session came from the backend `/api/me` profile, not the local demo store. */
+  backend?: boolean;
 };
 
 const KEY = "mk-b2c-customer";
@@ -111,6 +115,27 @@ export function deleteAccount() {
   saveCustomer(null);
 }
 
+/** Set while the customer deliberately signed out — suppresses the once-per-load
+ *  /api/me probe so a real server session can't silently sign them back in. */
+const SIGNED_OUT_KEY = "mk-b2c-signed-out";
+
+const markSignedOut = (v: boolean) => {
+  try {
+    if (v) window.localStorage.setItem(SIGNED_OUT_KEY, "1");
+    else window.localStorage.removeItem(SIGNED_OUT_KEY);
+  } catch {
+    /* private mode */
+  }
+};
+
+const signedOutMarked = () => {
+  try {
+    return window.localStorage.getItem(SIGNED_OUT_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
 export function saveCustomer(c: CustomerSession | null) {
   try {
     if (c) {
@@ -122,24 +147,84 @@ export function saveCustomer(c: CustomerSession | null) {
       const avatar = "avatar" in c ? c.avatar : same?.avatar;
       const displayName = "displayName" in c ? c.displayName : same?.displayName;
       const userId = c.userId ?? same?.userId ?? newUserId(c.mobile);
-      const saved: CustomerSession = { ...same, ...c, joined, avatar, displayName, userId };
+      const saved: CustomerSession = { ...same, ...c, joined, avatar, displayName, userId, backend: c.backend === true };
       window.localStorage.setItem(KEY, JSON.stringify(saved));
       const kept = accounts();
       // A changed number (the same account carried over to it) leaves nothing under the old one.
       if (prev && prev.mobile !== saved.mobile && c.userId && c.userId === prev.userId) delete kept[prev.mobile];
       keepAccounts({ ...kept, [saved.mobile]: saved });
-    } else window.localStorage.removeItem(KEY);
+      if (saved.backend) markSignedOut(false);
+    } else {
+      window.localStorage.removeItem(KEY);
+      markSignedOut(true);
+    }
   } catch {
     /* private mode: the session simply doesn't persist */
   }
   window.dispatchEvent(new Event(EVENT));
 }
 
-/** The signed-in customer (null when signed out, and on the server), plus sign-in / sign-out. */
+let sessionProbe: Promise<CustomerSession | null> | null = null;
+let sessionProbed = false; // true once the probe has completed this page load
+/** Why the last probe failed: "unauthenticated" (401) or "unreachable" (network/5xx). */
+let lastProbeError: "unauthenticated" | "unreachable" | null = null;
+
+/** The failure kind of the last /api/me probe this page load (null on success or before it ran). */
+export const authProbeError = () => lastProbeError;
+
+/** Fetches `GET /api/me` through the session cookie — the source of truth for
+ *  the signed-in customer. The profile populates the local session copy; a
+ *  backend 401 drops a server-sourced copy (the forwarder already killed the
+ *  cookie). Concurrent callers share one in-flight request. */
+export function refreshCustomerSession(): Promise<CustomerSession | null> {
+  if (sessionProbe) return sessionProbe;
+  sessionProbe = (async () => {
+    try {
+      const c: CustomerSession = profileToSession(await getMyProfile());
+      lastProbeError = null;
+      saveCustomer(c);
+      return c;
+    } catch (err) {
+      if (isApiHttpError(err) && err.status === 401) {
+        lastProbeError = "unauthenticated";
+        if (read()?.backend) saveCustomer(null);
+        return null;
+      }
+      lastProbeError = "unreachable";
+      return read(); // network trouble — keep whatever is local
+    } finally {
+      sessionProbed = true;
+      sessionProbe = null;
+    }
+  })();
+  return sessionProbe;
+}
+
+/** The signed-in customer (null when signed out, and on the server), plus sign-in / sign-out.
+ *  `authChecked` becomes true once the /api/me probe finished this page load — a real
+ *  backend session is restored through it, so auth guards should wait for it. */
 export function useCustomer() {
   const customer = useSyncExternalStore(subscribe, read, () => null);
+  // Skip the probe when it already ran, or when a deliberate sign-out left no local session.
+  const [authChecked, setAuthChecked] = useState(
+    () => sessionProbed || (signedOutMarked() && !read()),
+  );
+  const [authError, setAuthError] = useState<string | null>(null);
+  useEffect(() => {
+    if (authChecked) return;
+    let live = true;
+    refreshCustomerSession().finally(() => {
+      if (!live) return;
+      setAuthError(authProbeError() === "unreachable" ? "unreachable" : null);
+      setAuthChecked(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [authChecked]);
   const signOut = useCallback(() => saveCustomer(null), []);
-  return { customer, signIn: saveCustomer, signOut };
+  const retryAuth = useCallback(() => setAuthChecked(false), []);
+  return { customer, signIn: saveCustomer, signOut, authChecked, authError, retryAuth };
 }
 
 /** The official name on file ("First Last"), otherwise the mobile number. Contracts use this one, never the display name. */

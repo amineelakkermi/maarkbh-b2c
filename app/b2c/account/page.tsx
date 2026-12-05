@@ -24,6 +24,9 @@ import {
   Search,
   Trash2,
   Timer,
+  Loader2,
+  CloudOff,
+  RefreshCw,
 } from "lucide-react";
 import { useAdmin } from "@/contexts/AdminContext";
 import { CustomerAvatar } from "@/components/b2c/CustomerAvatar";
@@ -66,7 +69,7 @@ import {
 import { CARS, CITIES, OFFICES, baseCity, branchHref, carHref, findGroup, modelKey, officeCity, similarListings, useCatalogue, countBranches } from "@/lib/b2c/data";
 import { CarCard } from "@/components/b2c/CarCard";
 import { toggleModelFavorite, useFavorites } from "@/lib/b2c/favorites";
-import { DEMO_MOBILE, customerName, isSignedIn, officialName, useCustomer } from "@/lib/b2c/session";
+import { DEMO_MOBILE, customerName, officialName, useCustomer } from "@/lib/b2c/session";
 import { CONTRACT_BADGE, contractListing, contractSnapshotFor, useContracts, type ContractRow } from "@/lib/b2c/contracts";
 import { BOOKINGS, CLIENTS } from "@/lib/data";
 import { driverTypeLabel } from "@/lib/b2c/chauffeur-trip";
@@ -116,7 +119,10 @@ type TabKey = "basic" | "debts" | "contracts" | "requests" | "favorites";
 function AccountContent() {
   const { dir } = useAdmin();
   const ar = dir === "rtl";
-  const { customer, signIn } = useCustomer();
+  const { customer, signIn, authChecked, authError, retryAuth } = useCustomer();
+  // True once a session existed this visit — mid-page sign-out shows the card, never a redirect.
+  const [sawCustomer, setSawCustomer] = useState(customer !== null);
+  if (customer && !sawCustomer) setSawCustomer(true);
   const requests = useRequests();
   // The Requests tab is a short working list, not an archive: a request that became a contract lives under Contracts, and only the
   // last REQUESTS_SHOWN operations are shown. (The requests themselves are kept — contracts and the branch's history are built from them.)
@@ -155,11 +161,13 @@ function AccountContent() {
   // this page is already open (the URL changes, the page does not remount).
   const searchParams = useSearchParams();
   const router = useRouter();
-  // Arriving signed out goes straight to the sign-in form (and comes back here, with the same tab, after). Only on arrival: signing out
-  // while on this page still shows the signed-out card.
+  // Arriving signed out goes straight to the sign-in form (and comes back here, with the same tab, after). The check waits for
+  // `authChecked` — a real backend session restores asynchronously through the /api/me probe first. A failed probe (server
+  // unreachable) or a mid-page sign-out shows the cards below instead of redirecting.
   useEffect(() => {
-    if (!isSignedIn()) router.replace(`/b2c/login?next=${encodeURIComponent(`/b2c/account${window.location.search}`)}`);
-  }, [router]);
+    if (authChecked && !customer && !authError && !sawCustomer)
+      router.replace(`/b2c/login?next=${encodeURIComponent(`/b2c/account${window.location.search}`)}`);
+  }, [router, authChecked, customer, authError, sawCustomer]);
   const tabParam = searchParams.get("tab");
   const asTab = (t: string | null): TabKey | null =>
     t === "debts" || t === "contracts" || t === "requests" || t === "favorites" ? t : t === "settings" ? "basic" : null;
@@ -427,6 +435,42 @@ function AccountContent() {
 
       <main className={`mx-auto flex w-full flex-1 max-w-7xl flex-col gap-6 px-4 pt-2 md:px-6 md:pt-2 ${showForm ? "pb-28 sm:pb-16" : "pb-16"}`}>
         {!customer ? (
+          !authChecked ? (
+            // The /api/me session probe is still running — a real session restores here.
+            <div className="mk-surface mk-card mk-card--frosted mx-auto my-auto w-full max-w-[440px] !rounded-[24px] !border-transparent !p-12 !shadow-[var(--shadow-xs)]">
+              <div className="flex flex-col items-center gap-4 text-center">
+                <Loader2 size={28} className="animate-spin text-mk-blue-600" aria-hidden="true" />
+                <p className="mk-body-sm text-mk-ink-500">
+                  {T("Loading your account…", "جارٍ تحميل حسابك…", ar)}
+                </p>
+              </div>
+            </div>
+          ) : authError ? (
+            // The probe failed on the network/backend — retry instead of bouncing to sign-in.
+            <div className="mk-surface mk-card mk-card--frosted mx-auto my-auto w-full max-w-[440px] !rounded-[24px] !border-transparent !p-12 !shadow-[var(--shadow-xs)]">
+              <div className="flex flex-col items-center gap-4 text-center">
+                <div className="flex size-16 items-center justify-center rounded-full bg-mk-danger-50 text-mk-danger">
+                  <CloudOff size={28} strokeWidth={1.75} />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <div className="mk-card-title text-mk-ink-900">
+                    {T("Couldn't load your profile", "تعذّر تحميل ملفك", ar)}
+                  </div>
+                  <p className="mk-body-sm text-mk-ink-500">
+                    {T(
+                      "The server didn't answer — check your connection and try again.",
+                      "لم يستجب الخادم — تحقق من اتصالك وحاول مجدداً.",
+                      ar,
+                    )}
+                  </p>
+                </div>
+                <Button size="lg" className="w-full" onClick={retryAuth}>
+                  <RefreshCw size={15} aria-hidden="true" />
+                  {T("Try again", "حاول مجدداً", ar)}
+                </Button>
+              </div>
+            </div>
+          ) : (
           // Signed out: the same card as the sign-in form (48px padding, 24px corners, the card shadow), centred, with the same empty-state
           // look as the tabs (round tonal icon, title, one line, button).
           <div className="mk-surface mk-card mk-card--frosted mx-auto my-auto w-full max-w-[440px] !rounded-[24px] !border-transparent !p-12 !shadow-[var(--shadow-xs)]">
@@ -454,6 +498,7 @@ function AccountContent() {
               </Link>
             </div>
           </div>
+          )
         ) : (
           <div className={`grid flex-1 content-start items-start gap-x-4 gap-y-3 lg:items-stretch ${editing ? "" : "lg:grid-cols-[14rem_minmax(0,1fr)]"}`}>
             {/* The sections as a vertical list at the start side (right in Arabic); a sideways-scrolling strip on small screens. */}
