@@ -84,6 +84,7 @@ export function CarCard({
   badge = "both",
   bookLabel,
   offerLabel,
+  tripTotal,
 }: {
   car: B2CCar;
   ar: boolean;
@@ -128,10 +129,12 @@ export function CarCard({
   bookLabel?: string;
   /** A monthly offer: its discount, as the badge beside the heart (in place of the condition / tag badge). */
   offerLabel?: string;
+  /** The backend's total for the trip (search `tripTotalFrom`) — replaces the per-day × days multiplication when it exists. */
+  tripTotal?: number;
 }) {
   const list = layout === "list";
   const rate = car.perDay + driverFee;
-  const total = rate * (days ?? 1) + returnFee;
+  const total = tripTotal ?? rate * (days ?? 1) + returnFee;
   // Under a total only what it covers is said, never the sum behind it.
   const period =
     periodLabel ??

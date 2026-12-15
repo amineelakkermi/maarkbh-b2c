@@ -30,7 +30,7 @@ import {
 } from "lucide-react";
 import { useAdmin } from "@/contexts/AdminContext";
 import { CustomerAvatar } from "@/components/b2c/CustomerAvatar";
-import { ActionMenu, Badge, Button, DatePicker, InfoCell, Input, Modal, ModalFooter, Pagination, type ActionMenuItem } from "@/components/ui";
+import { ActionMenu, AlertBanner, Badge, Button, DatePicker, InfoCell, Input, Modal, ModalFooter, Pagination, type ActionMenuItem } from "@/components/ui";
 import { CustomerDataFields } from "@/components/b2c/CustomerDataFields";
 import { Footer } from "@/components/b2c/Footer";
 import { LandingHeader } from "@/components/b2c/LandingHeader";
@@ -68,7 +68,16 @@ import {
 } from "@/lib/b2c/requests";
 import { CARS, CITIES, OFFICES, baseCity, branchHref, carHref, findGroup, modelKey, officeCity, similarListings, useCatalogue, countBranches } from "@/lib/b2c/data";
 import { CarCard } from "@/components/b2c/CarCard";
-import { toggleModelFavorite, useFavorites } from "@/lib/b2c/favorites";
+import { apiFavoriteKey, parseApiFavoriteKey, toggleFavorite, toggleModelFavorite, useFavorites } from "@/lib/b2c/favorites";
+import { getVehicle, type VehicleDetail } from "@/lib/b2c/vehicles";
+import { vehicleDetailToListing } from "../search/search-api";
+import {
+  buildUpdateProfileDto,
+  profileToSession,
+  updateMyProfile,
+  uploadMyLicensePhoto,
+} from "@/lib/b2c/auth-client";
+import { isApiHttpError } from "@/lib/b2c/api";
 import { DEMO_MOBILE, customerName, officialName, useCustomer } from "@/lib/b2c/session";
 import { CONTRACT_BADGE, contractListing, contractSnapshotFor, useContracts, type ContractRow } from "@/lib/b2c/contracts";
 import { BOOKINGS, CLIENTS } from "@/lib/data";
@@ -139,6 +148,13 @@ function AccountContent() {
       return g ? [g] : [];
     })
     .filter((g, i, all) => all.findIndex((x) => x.key === g.key) === i);
+  // Backend vehicles saved through §3.13 — each resolves through the vehicle
+  // detail endpoint (the favorites list only carries ids).
+  const apiFavorites = favoriteKeys.flatMap((k) => {
+    const id = parseApiFavoriteKey(k);
+    return id ? [id] : [];
+  });
+  const favoritesCount = favorites.length + apiFavorites.length;
   const avatarInput = useRef<HTMLInputElement>(null);
   const [payingRef, setPayingRef] = useState<string | null>(null);
   // Extension of an active contract: the request being extended and the return date picked.
@@ -212,10 +228,21 @@ function AccountContent() {
   const deleteBlockers = useDeleteBlockers(debts.filter((d) => d.status !== "paid").length);
   const openContracts = contracts.filter((h) => h.status === "active").length;
 
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  // The licence-attachment id the profile carries (hydrated from /me into
+  // `form.licAttachmentId`) — echoed on PUT so the photo survives other saves.
+  const [licAttachment, setLicAttachment] = useState<number | null>(null);
+
   function startEdit() {
+    const startForm = { ...(customer?.form ?? {}) };
     setType(customer?.type ?? "saudi");
-    setForm({ ...(customer?.form ?? {}) });
+    setForm(startForm);
     setErrors({});
+    setSaveError("");
+    setLicAttachment(
+      startForm.licAttachmentId ? Number(startForm.licAttachmentId) : null,
+    );
     setDispName(customer ? customerName(customer) : "");
     setDispNameErr("");
     setReturnTab(tab);
@@ -227,8 +254,29 @@ function AccountContent() {
     setTab(returnTab);
   }
 
-  function save() {
-    if (!customer) return;
+  /** Backend 422 field name → the form key it lands on (per the PUT DTO). */
+  const putFieldToForm = (name: string): string | null => {
+    switch (name.toLowerCase()) {
+      case "idnumber": return idNumberKey[type];
+      case "firstname":
+      case "fullnamear": return "first";
+      case "lastname": return "last";
+      case "email": return "email";
+      case "birthdate":
+      case "hijribirthdate": return "dob";
+      case "passportnumber": return "passportNo";
+      case "licensenumber": return "licNo";
+      case "licenseexpirydate": return "licExp";
+      case "licenseissueplace": return "licPlace";
+      case "identityexpirydate": return idExpKey[type] ?? null;
+      case "nationalityname": return "nationality";
+      case "address": return "address";
+      default: return null;
+    }
+  };
+
+  async function save() {
+    if (!customer || saving) return;
     const e = validateCustomer(type, form, ar, false);
     setErrors(e);
     const nameErr = complete ? displayNameError(dispName, ar) : "";
@@ -237,8 +285,79 @@ function AccountContent() {
     // The display name is the official one unless the customer wrote something else (then nothing extra is stored).
     const shownName = dispName.trim().replace(/\s+/g, " ");
     const officialNow = [form.first, form.last].filter(Boolean).join(" ").trim();
-    signIn({ mobile: customer.mobile, type, form, ...(complete ? { displayName: shownName && shownName !== officialNow && shownName !== officialName(customer) ? shownName : undefined } : {}) });
-    stopEdit();
+    const displayName =
+      shownName && shownName !== officialNow && shownName !== officialName(customer)
+        ? shownName
+        : undefined;
+    if (!customer.backend) {
+      signIn({ mobile: customer.mobile, type, form, ...(complete ? { displayName } : {}) });
+      stopEdit();
+      return;
+    }
+
+    // Backend session — §3.4: a fresh licence photo uploads first so the PUT
+    // can carry its attachment id; mobile is never updated here.
+    const photo = form[LICENSE_PHOTO_KEY];
+    const photoChanged = photo !== (customer.form?.[LICENSE_PHOTO_KEY] ?? undefined);
+    setSaving(true);
+    setSaveError("");
+    try {
+      let attachment: number | null = licAttachment;
+      if (photoChanged) {
+        // The upload contract guarantees licenseAttachmentId on success — a
+        // missing one throws instead of silently echoing the old attachment.
+        attachment = photo
+          ? (await uploadMyLicensePhoto(photo)).licenseAttachmentId
+          : null;
+      }
+      const dto = buildUpdateProfileDto({
+        type,
+        form,
+        displayName: complete ? displayName : undefined,
+        licenseAttachmentId: attachment,
+      });
+      if (!dto) {
+        setSaveError(T("Required details are missing.", "حقول مطلوبة ناقصة.", ar));
+        return;
+      }
+      const updated = await updateMyProfile(dto);
+      // The response is the new source of truth — the session re-hydrates
+      // from it (local form values fill whatever the profile omitted).
+      const next = profileToSession(updated);
+      signIn({
+        mobile: next.mobile || customer.mobile,
+        backend: true,
+        type: next.type ?? type,
+        form: { ...form, ...next.form },
+        ...(next.displayName !== undefined || displayName !== undefined
+          ? { displayName: next.displayName ?? displayName }
+          : {}),
+      });
+      stopEdit();
+    } catch (err) {
+      if (isApiHttpError(err) && err.fieldErrors) {
+        const mapped: Record<string, string> = {};
+        for (const [name, msgs] of Object.entries(err.fieldErrors)) {
+          const key = putFieldToForm(name);
+          const msg = msgs[0];
+          if (key && msg) mapped[key] = msg;
+          if (name.toLowerCase() === "displayname" && msg) setDispNameErr(msg);
+        }
+        if (Object.keys(mapped).length) {
+          setErrors((prev) => ({ ...prev, ...mapped }));
+          return;
+        }
+      }
+      setSaveError(
+        T(
+          "Your changes couldn't be saved — try again.",
+          "تعذّر حفظ التعديلات — حاول مجدداً.",
+          ar,
+        ),
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   // Identity & license rows in the system's order and wording, from the data the customer entered.
@@ -409,8 +528,8 @@ function AccountContent() {
                         <XIcon size={14} /> {T("Cancel", "إلغاء", ar)}
                       </Button>
                     )}
-                    <Button size="sm" className="flex-1 sm:flex-none" onClick={save}>
-                      <Check size={14} /> {T("Save changes", "حفظ التعديلات", ar)}
+                    <Button size="sm" className="flex-1 sm:flex-none" onClick={save} disabled={saving}>
+                      {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} {saving ? T("Saving…", "جارٍ الحفظ…", ar) : T("Save changes", "حفظ التعديلات", ar)}
                     </Button>
                   </>
                 ) : (
@@ -574,6 +693,16 @@ function AccountContent() {
                             setDispName(e.target.value);
                             setDispNameErr("");
                           }}
+                        />
+                      )}
+                      {saveError && (
+                        <AlertBanner
+                          kind="danger"
+                          variant="tonal"
+                          smallTitle
+                          dismissible={false}
+                          allowPermanentDismiss={false}
+                          title={saveError}
                         />
                       )}
                       <CustomerDataFields
@@ -958,18 +1087,18 @@ function AccountContent() {
 
             {/* Favorites */}
             {tab === "favorites" && (
-              <div className={`mk-surface mk-card mk-card--frosted flex w-full min-w-0 flex-col rounded-lg p-4 lg:justify-self-stretch ${favorites.length === 0 ? "lg:self-start" : ""}`}>
+              <div className={`mk-surface mk-card mk-card--frosted flex w-full min-w-0 flex-col rounded-lg p-4 lg:justify-self-stretch ${favoritesCount === 0 ? "lg:self-start" : ""}`}>
                 <div className="mb-4 flex min-h-8 px-2 items-center justify-between gap-3">
                   <div className="mk-card-title text-mk-ink-900">
                     {T("My favorites", "المفضلة", ar)}
                   </div>
-                  {favorites.length > 0 && (
+                  {favoritesCount > 0 && (
                     <span className="mk-caption font-normal text-mk-ink-400">
-                      {T(`${favorites.length} saved`, `${favorites.length} محفوظة`, ar)}
+                      {T(`${favoritesCount} saved`, `${favoritesCount} محفوظة`, ar)}
                     </span>
                   )}
                 </div>
-                {favorites.length === 0 ? (
+                {favoritesCount === 0 ? (
                   <div className="flex flex-col items-center gap-4 px-4 pb-6 pt-3 text-center">
                     <div className="flex size-16 items-center justify-center rounded-full bg-mk-danger/10 text-mk-danger">
                       <Heart size={28} strokeWidth={1.75} />
@@ -1004,6 +1133,11 @@ function AccountContent() {
                             href={carHref(key)}
                           />
                         </div>
+                      </li>
+                    ))}
+                    {apiFavorites.map((id) => (
+                      <li key={apiFavoriteKey(id.tenantId, id.vehicleId)} className="flex">
+                        <ApiFavoriteCard tenantId={id.tenantId} vehicleId={id.vehicleId} ar={ar} />
                       </li>
                     ))}
                   </ul>
@@ -1401,6 +1535,72 @@ function AccountContent() {
 
       <Footer homeHref="/b2c" />
     </div>
+  );
+}
+
+/** One saved backend vehicle (§3.13 favorite identity = tenantId+vehicleId):
+ *  its card is hydrated through the documented vehicle detail endpoint — the
+ *  favorites list itself carries only ids. */
+function ApiFavoriteCard({
+  tenantId,
+  vehicleId,
+  ar,
+}: {
+  tenantId: number;
+  vehicleId: number;
+  ar: boolean;
+}) {
+  const [v, setV] = useState<VehicleDetail | "error" | null>(null);
+  const [nonce, setNonce] = useState(0);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void getVehicle(tenantId, vehicleId, { signal: ctrl.signal })
+      .then((res) => setV(res.data ?? "error"))
+      .catch(() => {
+        if (!ctrl.signal.aborted) setV("error");
+      });
+    return () => ctrl.abort();
+  }, [tenantId, vehicleId, nonce]);
+
+  const key = apiFavoriteKey(tenantId, vehicleId);
+  if (!v) {
+    return (
+      <div
+        aria-busy="true"
+        className="mk-surface mk-card min-h-44 w-full animate-pulse rounded-lg"
+      />
+    );
+  }
+  if (v === "error") {
+    return (
+      <div className="mk-surface mk-card flex w-full flex-col items-center justify-center gap-2 rounded-lg p-4 text-center">
+        <Heart size={20} className="text-mk-danger" aria-hidden="true" />
+        <p className="mk-body-sm text-mk-ink-500">
+          {T("Couldn't load this car", "تعذّر تحميل هذه السيارة", ar)}
+        </p>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setNonce((n) => n + 1)}>
+            {T("Retry", "إعادة المحاولة", ar)}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => toggleFavorite(key)}>
+            {T("Remove", "إزالة", ar)}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  const listing = vehicleDetailToListing(v);
+  return (
+    <CarCard
+      car={listing}
+      ar={ar}
+      saved
+      onToggleSaved={() => toggleFavorite(key)}
+      badge="tag"
+      showOffice={false}
+      bookLabel={T("Book vehicle", "حجز المركبة", ar)}
+      href={branchHref(modelKey(listing), `${v.tenantId}-${v.vehicleId}`)}
+    />
   );
 }
 

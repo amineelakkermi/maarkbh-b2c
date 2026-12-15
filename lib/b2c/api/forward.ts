@@ -1,12 +1,4 @@
-/* B2C backend forwarding — SERVER-SIDE ONLY, for the `/api/*` route handlers.
- * Paths are gated by the documented-route allowlist (./allowed-routes.ts);
- * header pass-through is whitelisted. On customer-auth routes
- * (./authenticated-routes.ts) the `mk_b2c_session` cookie is resolved and
- * `Authorization: Bearer` is set server-side — a browser-supplied
- * Authorization header is never forwarded anywhere.
- * Standard Request/Response so the layer is unit-testable
- * (./forward.test.ts, ./forward-auth.test.ts).
- */
+
 
 import { ApiConfigError } from "./errors";
 import { getB2cBackendUrl } from "./env";
@@ -79,15 +71,17 @@ async function callBackend(
     return jsonError("B2C backend unreachable", "B2C.BackendUnreachable", 502);
   }
 
-  const text = await response.text();
+  // Raw bytes: JSON passes through untouched and binary bodies (vehicle
+  // photos) survive — text() would corrupt non-UTF-8 payloads.
+  const buf = await response.arrayBuffer();
   const resHeaders = new Headers();
   for (const name of FORWARDED_RESPONSE_HEADERS) {
     const value = response.headers.get(name);
     if (value) resHeaders.set(name, value);
   }
 
-  if (!text) return new Response(null, { status: response.status });
-  return new Response(text, { status: response.status, headers: resHeaders });
+  if (buf.byteLength === 0) return new Response(null, { status: response.status });
+  return new Response(buf, { status: response.status, headers: resHeaders });
 }
 
 /** 401 for a refresh that can't recover — the session is already deleted. */

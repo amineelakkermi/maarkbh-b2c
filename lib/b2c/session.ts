@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import type { CustomerForm, CustomerType } from "@/lib/b2c/customer";
-import type { OfficeKey } from "@/lib/b2c/data";
-import { isApiHttpError } from "@/lib/b2c/api";
-import { getMyProfile, profileToSession } from "@/lib/b2c/auth-client";
+import type { CustomerForm, CustomerType } from "./customer";
+import type { OfficeKey } from "./data";
+import { isApiHttpError } from "./api";
+import { getMyProfile, profileToSession } from "./auth-client";
 
 // The signed-in customer, kept in the browser until a real auth backend exists (the login page accepts any code). It is
 // what the headers show as "my account" and what the booking request pre-fills from.
@@ -48,6 +48,13 @@ function read(): CustomerSession | null {
 /** Whether a customer is signed in right now (reads the saved session directly: safe in an effect, unlike the hook's first render). */
 export function isSignedIn() {
   return read() !== null;
+}
+
+/** True only for a session hydrated from the real backend (`/api/me`), i.e. one
+ *  the session cookie carries a Bearer for. A local/demo session has no server
+ *  token, so authenticated endpoints would just 401. */
+export function hasBackendSession() {
+  return read()?.backend === true;
 }
 
 function subscribe(cb: () => void) {

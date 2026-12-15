@@ -35,6 +35,7 @@ import {
   tripDays,
 } from "@/lib/b2c/data";
 import { billedDays, searchCount, useChauffeurSearch } from "@/lib/b2c/chauffeur-trip";
+import { ApiOfficePage } from "./api-office";
 
 const T = (en: string, ar: string, isAr: boolean) => (isAr ? ar : en);
 
@@ -449,10 +450,19 @@ function OfficePage() {
   );
 }
 
+/** "{tenantId}-{branchId}" is an API-backed branch (linked from the vehicle
+ *  detail's branch card); a plain key is a mock-catalogue office. */
+function OfficeSwitch() {
+  const { office } = useParams<{ office: string }>();
+  const m = /^(\d+)-(\d+)$/.exec(office ?? "");
+  if (m) return <ApiOfficePage tenantId={Number(m[1])} branchId={Number(m[2])} />;
+  return <OfficePage />;
+}
+
 export default function OfficeRoute() {
   return (
     <Suspense>
-      <OfficePage />
+      <OfficeSwitch />
     </Suspense>
   );
 }

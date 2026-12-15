@@ -48,6 +48,8 @@ the real API):
 | `reviews.ts` / `notifications.ts` / `favorites.ts` | reviews, derived notifications, saved cars |
 | `chauffeur.ts` / `chauffeur-trip.ts` | chauffeur search + priced trip |
 | `locations.ts` | location typeahead — **real** API (`/locations/suggest`) |
+| `vehicles.ts` | vehicle search/detail — **real** API (`/vehicles/search`, `/vehicles/{t}/{v}`) |
+| `offices.ts` | office search + branch fleet — **real** API (`/offices/search`, `/offices/{t}/{b}/vehicles`) |
 | `models.ts` | domain-model type barrel (`@/lib/b2c/models`) |
 | `services.ts` | service-boundary facade grouping the providers above |
 

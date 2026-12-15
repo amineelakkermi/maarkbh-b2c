@@ -7,7 +7,7 @@ import { DropdownPortal } from "@/components/ui/DropdownPortal";
 import { MONTHS_AR, MONTHS_EN } from "@/components/ui/dateGridUtils";
 import { useDropdownPlacement } from "@/components/ui/useDropdownPlacement";
 import { baseCity, CATEGORY_LABEL, CITIES, distanceKm, OTHER_SAUDI_CITIES } from "@/lib/b2c/data";
-import { suggestPlaces, type PlaceSuggestion } from "@/lib/b2c/locations";
+import { suggestPlaces, type PlaceSuggestion, type PlaceType } from "@/lib/b2c/locations";
 import { isApiAbortError } from "@/lib/b2c/api";
 import { serviceDates, useChauffeurSearch } from "@/lib/b2c/chauffeur-trip";
 import { MapPinPicker } from "./MapPinPicker";
@@ -32,6 +32,16 @@ export type SearchValues = {
   /** With a driver: the vehicle class asked for and the passengers, which narrow the results. */
   vclass?: string;
   pax?: string;
+  /** Backend place identifiers captured from the location typeahead — sent to the search API (city lat/lng is the documented fallback). */
+  placeId?: string;
+  placeType?: string;
+  /** The API place's display names — heading/pill fallback for places with no local city row. */
+  placeNameEn?: string;
+  placeNameAr?: string;
+  /** Return-city backend placeId (the contract accepts a placeId only — no coordinates). */
+  returnPlaceId?: string;
+  returnPlaceNameEn?: string;
+  returnPlaceNameAr?: string;
 };
 /** Now as "YYYY-MM-DDTHH:mm", in the viewer's time zone: the earliest moment a trip can start. */
 const nowISO = () => {
@@ -41,8 +51,8 @@ const nowISO = () => {
 };
 
 /** The search as URL params (a return city rides along only once one is picked). */
-export function searchQuery({ returnCity, near, driver, vclass, pax, ...rest }: SearchValues) {
-  const optional = { returnCity, near, driver, vclass, pax };
+export function searchQuery({ returnCity, near, driver, vclass, pax, placeId, placeType, placeNameEn, placeNameAr, returnPlaceId, returnPlaceNameEn, returnPlaceNameAr, ...rest }: SearchValues) {
+  const optional = { returnCity, near, driver, vclass, pax, placeId, placeType, placeNameEn, placeNameAr, returnPlaceId, returnPlaceNameEn, returnPlaceNameAr };
   return new URLSearchParams({ ...rest, ...Object.fromEntries(Object.entries(optional).filter((e): e is [string, string] => Boolean(e[1]))) });
 }
 export const DEFAULT_TIME = "10:00";
@@ -88,7 +98,8 @@ function ReturnCityField({
   active: boolean;
   /** The pick-up city: returning "in another city" never lists it. */
   exclude: string;
-  onChange: (v: string) => void;
+  /** The picked value plus its backend identifiers + names when it came from locations/suggest (undefined for a local row). */
+  onChange: (v: string, place?: { placeId: number; placeType: PlaceType; nameEn: string; nameAr: string }) => void;
   onClose: () => void;
   /** The pick-up field's "use my location": the nearest city and where the customer is ("lat,lng"). */
   onLocate?: (city: string, near: string) => void;
@@ -146,7 +157,7 @@ function ReturnCityField({
   // Opening a field that already holds a place lists the places matching it (as Booking does after the clear button), so the customer can switch to a nearby one.
   const shownText = !typed && chosen ? T(chosen.en, chosen.ar, ar) : query;
   const q = (sheet ? sheetText : shownText).trim().toLowerCase();
-  type Spot = { value: string; en: string; ar: string; kind: "city" | "airport" | "station"; /** A Saudi city no office serves yet: found by search, not selectable. */ soon?: boolean };
+  type Spot = { value: string; en: string; ar: string; kind: "city" | "airport" | "station"; /** A Saudi city no office serves yet: found by search, not selectable. */ soon?: boolean; /** Backend identifiers when the spot came from locations/suggest. */ placeId?: number; placeType?: PlaceType };
   const spots: Spot[] = [
     ...CITIES.filter((c) => c.value !== exclude).map((c) => ({ value: c.value, en: c.en, ar: c.ar, kind: (c.airport ? "airport" : c.station ? "station" : "city") as Spot["kind"] })),
     ...OTHER_SAUDI_CITIES.map((c) => ({ ...c, kind: "city" as const, soon: true })),
@@ -185,10 +196,16 @@ function ReturnCityField({
   }, [q, browsing]);
   // An API item resolves to a local row by name so the picked place keeps its
   // catalogue value; an unknown name shows as "coming soon" — not selectable.
-  const apiSpot = (p: PlaceSuggestion): Spot =>
-    spots.find(
+  const apiSpot = (p: PlaceSuggestion): Spot => {
+    const local = spots.find(
       (c) => c.kind === "city" && (c.en.toLowerCase() === p.nameEn.toLowerCase() || c.ar === p.nameAr),
-    ) ?? { value: `place-${p.placeId}`, en: p.nameEn, ar: p.nameAr, kind: "city", soon: true };
+    );
+    return {
+      ...(local ?? { value: `place-${p.placeId}`, en: p.nameEn, ar: p.nameAr, kind: "city" as const, soon: true }),
+      placeId: p.placeId,
+      placeType: p.placeType,
+    };
+  };
   const localTyped = q
     ? spots
         .filter((c) => c.en.toLowerCase().includes(q) || c.ar.includes(q))
@@ -256,7 +273,7 @@ function ReturnCityField({
   /** The chosen place's city: where the map opens. */
   const cityOf2 = () => (chosen ? CITIES.find((x) => x.value === baseCity(chosen.value)) : undefined);
   const pick = (c: Spot) => {
-    onChange(c.value);
+    onChange(c.value, c.placeId != null && c.placeType ? { placeId: c.placeId, placeType: c.placeType, nameEn: c.en, nameAr: c.ar } : undefined);
     setQuery(T(c.en, c.ar, ar));
     setTyped(false);
     setOpen(false);
@@ -512,7 +529,13 @@ export function SearchFields({
 }) {
   const [cityTried, setCityTried] = useState(0);
   const returnCity = values.returnCity ?? null;
-  const onReturnCityChange = (v: string | null) => onChange({ returnCity: v ?? undefined });
+  const onReturnCityChange = (v: string | null, place?: { placeId: number; placeType: PlaceType; nameEn: string; nameAr: string }) =>
+    onChange({
+      returnCity: v ?? undefined,
+      returnPlaceId: place ? String(place.placeId) : undefined,
+      returnPlaceNameEn: place?.nameEn,
+      returnPlaceNameAr: place?.nameAr,
+    });
   const edit = mode === "edit";
   const Icon = edit ? Pencil : Search;
   // The button's tooltip names the place chosen in the city field; before one is chosen it says what can be searched.
@@ -525,7 +548,7 @@ export function SearchFields({
     <div className="flex flex-col gap-1 max-md:p-1 md:flex-row md:items-center md:gap-0">
       <div className={`min-w-0 ${dense ? "flex-[0.7] md:w-[13.5rem] md:flex-none" : "flex-1"}`}>
         {/* Type-ahead over the cities and each city's airport — picking an airport swaps the results banner photo too. */}
-        <ReturnCityField pickup idSuffix={idSuffix} value={values.city} active exclude="" onChange={(v) => onChange({ city: v, near: undefined })} onLocate={(city, near) => onChange({ city, near })} invalid={cityTried > 0 && !values.city} focusKey={cityTried} onClose={() => {}} ar={ar} dense={dense} />
+        <ReturnCityField pickup idSuffix={idSuffix} value={values.city} active exclude="" onChange={(v, place) => onChange({ city: v, near: undefined, placeId: place ? String(place.placeId) : undefined, placeType: place?.placeType, placeNameEn: place?.nameEn, placeNameAr: place?.nameAr })} onLocate={(city, near) => onChange({ city, near, placeId: undefined, placeType: undefined, placeNameEn: undefined, placeNameAr: undefined })} invalid={cityTried > 0 && !values.city} focusKey={cityTried} onClose={() => {}} ar={ar} dense={dense} />
       </div>
       <span className={`${dense ? "md:h-6" : "md:h-8"} h-px w-[calc(100%-2rem)] shrink-0 self-center bg-mk-ink-200/60 md:w-px`} aria-hidden="true" />
       {/* With two times the field text is longer ("22/10 · 05:00 PM → 28/10 · 05:00 PM · 6 days"), so this segment takes more of the bar. */}
@@ -670,8 +693,10 @@ export function SearchFields({
 /** The collapsed form of the bar: a one-line summary of the current search. */
 export function SearchSummary({ values, ar, onClick, mode = "search", hideIcon = false }: { values: SearchValues; ar: boolean; onClick: () => void; mode?: SearchMode; hideIcon?: boolean }) {
   const Icon = mode === "edit" ? Pencil : Search;
-  const c = CITIES.find((x) => x.value === values.city);
-  const rc = CITIES.find((x) => x.value === values.returnCity);
+  const c = CITIES.find((x) => x.value === values.city) ??
+    (values.placeNameEn ? { en: values.placeNameEn, ar: values.placeNameAr ?? values.placeNameEn } : undefined);
+  const rc = CITIES.find((x) => x.value === values.returnCity) ??
+    (values.returnPlaceNameEn ? { en: values.returnPlaceNameEn, ar: values.returnPlaceNameAr ?? values.returnPlaceNameEn } : undefined);
   const saved = useChauffeurSearch(values);
   const chauffeur = saved
     ? {

@@ -23,17 +23,31 @@ export const B2C_ALLOWED_ROUTES: readonly AllowedB2cRoute[] = [
   { path: /^\/api\/auth\/register\/license$/, methods: ["POST"] },
   { path: /^\/api\/auth\/refresh$/, methods: ["POST"] },
 
-  // Profile (Bearer-protected on the backend; we only forward).
-  { path: /^\/api\/me$/, methods: ["GET", "PUT"] },
+  // Profile, license photo, mobile-change OTP, account delete (§3.4–3.6 —
+  // all Bearer-customer). verify-new is intercepted by a dedicated route
+  // (its response carries new tokens) and DELETE /me by another (its success
+  // ends the session) — both shadow the catch-all for their path/method.
+  { path: /^\/api\/me$/, methods: ["GET", "PUT", "DELETE"] },
+  { path: /^\/api\/me\/license$/, methods: ["POST"] },
+  { path: /^\/api\/me\/mobile\/otp\/send-current$/, methods: ["POST"] },
+  { path: /^\/api\/me\/mobile\/otp\/verify-current$/, methods: ["POST"] },
+  { path: /^\/api\/me\/mobile\/otp\/send-new$/, methods: ["POST"] },
+  { path: /^\/api\/me\/mobile\/otp\/verify-new$/, methods: ["POST"] },
+
+  // Favorites (§3.13) — Bearer customer.
+  { path: /^\/api\/favorites$/, methods: ["GET", "POST"] },
+  { path: /^\/api\/favorites\/\d+\/\d+$/, methods: ["DELETE"] },
 
   // Locations.
   { path: /^\/api\/locations\/suggest$/, methods: ["POST"] },
 
-  // Vehicles — search + detail (numeric tenant/vehicle segments).
+  // Vehicles — search + detail + photo bytes (numeric tenant/vehicle/file).
   { path: /^\/api\/vehicles\/search$/, methods: ["POST"] },
   { path: /^\/api\/vehicles\/\d+\/\d+$/, methods: ["GET"] },
+  { path: /^\/api\/vehicles\/\d+\/\d+\/photos\/\d+$/, methods: ["GET"] },
 
-  // Offices — branch vehicle inventory.
+  // Offices — area picker (search sidebar) + branch vehicle inventory.
+  { path: /^\/api\/offices\/search$/, methods: ["POST"] },
   { path: /^\/api\/offices\/\d+\/\d+\/vehicles$/, methods: ["GET"] },
 ];
 

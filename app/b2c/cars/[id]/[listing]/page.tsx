@@ -63,6 +63,7 @@ import { ICON_TILE } from "@/components/shared/tile";
 import { useDefaultTrip } from "@/components/b2c/useDefaultTrip";
 import { DAMAGE_TYPES, SketchComponent } from "@/components/shared/SketchComponent";
 import { listingFleetFile, OVERALL_LABEL } from "@/lib/b2c/fleet";
+import { ApiVehicleDetail } from "./api-detail";
 import { billedDays, chauffeurTripOf, searchCount, useChauffeurSearch } from "@/lib/b2c/chauffeur-trip";
 import { ChauffeurTripDetails } from "@/components/shared/ChauffeurTripDetails";
 import {
@@ -1255,10 +1256,20 @@ function BranchVehicle() {
   );
 }
 
+/** "{tenantId}-{vehicleId}" is an API-backed listing (the deep link search
+ *  cards build from sampleTenantId/sampleVehicleId); anything else is a
+ *  mock-catalogue unit. */
+function ListingSwitch() {
+  const { listing } = useParams<{ listing: string }>();
+  const m = /^(\d+)-(\d+)$/.exec(listing ?? "");
+  if (m) return <ApiVehicleDetail tenantId={Number(m[1])} vehicleId={Number(m[2])} />;
+  return <BranchVehicle />;
+}
+
 export default function B2CBranchVehiclePage() {
   return (
     <Suspense fallback={null}>
-      <BranchVehicle />
+      <ListingSwitch />
     </Suspense>
   );
 }

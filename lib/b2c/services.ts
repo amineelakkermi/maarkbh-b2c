@@ -21,6 +21,7 @@ import * as otp from "./otp";
 import * as authClient from "./auth-client";
 import * as locations from "./locations";
 import * as vehicles from "./vehicles";
+import * as officesApi from "./offices";
 
 /** Vehicle catalogue + search/availability: the listings every screen reads. */
 export const catalogueService = {
@@ -51,11 +52,12 @@ export const locationsService = {
   suggest: locations.suggestPlaces,
 } as const;
 
-/** Vehicle search — `POST /api/vehicles/search`. Not yet deployed on the
- *  backend (live probe: 404) and its response schema is undocumented, so the
- *  result stays `unknown`; do not wire the UI until the contract is verified. */
+/** Vehicle search — `POST /api/vehicles/search`, documented request/response
+ *  contract (full guide §3.8). Wired to the UI in the search phase. */
 export const vehiclesService = {
   search: vehicles.searchVehicles,
+  /** `GET /api/vehicles/{tenantId}/{vehicleId}` — listing detail (§3.11). */
+  detail: vehicles.getVehicle,
 } as const;
 
 /** Rental offices, their branches, hours and geo/delivery quotes. */
@@ -74,6 +76,10 @@ export const officesService = {
   listingPlace: catalogue.listingPlace,
   listingPoint: catalogue.listingPoint,
   deliveryQuote: catalogue.deliveryQuote,
+  /** `POST /api/offices/search` — the area offices picker on the results page. */
+  searchOffices: officesApi.searchOffices,
+  /** `GET /api/offices/{tenantId}/{branchId}/vehicles` — branch fleet (§3.12). */
+  branchVehicles: officesApi.getOfficeVehicles,
 } as const;
 
 /** Per-listing vehicle file: photos, damage marks and the condition checklist. */
@@ -140,6 +146,23 @@ export const authService = {
   getMyProfile: authClient.getMyProfile,
   putMyProfile: authClient.putMyProfile,
   buildProfileCompletionDto: authClient.buildProfileCompletionDto,
+  /** §3.4 — profile Save Changes + licence photo upload. */
+  updateMyProfile: authClient.updateMyProfile,
+  buildUpdateProfileDto: authClient.buildUpdateProfileDto,
+  uploadMyLicensePhoto: authClient.uploadMyLicensePhoto,
+  /** §3.5 — the ticketed mobile-change OTP chain. */
+  sendMobileOtpCurrent: authClient.sendMobileOtpCurrent,
+  verifyMobileOtpCurrent: authClient.verifyMobileOtpCurrent,
+  sendMobileOtpNew: authClient.sendMobileOtpNew,
+  verifyMobileOtpNew: authClient.verifyMobileOtpNew,
+  isMobileAlreadyUsed: authClient.isMobileAlreadyUsed,
+  isMobileUnchanged: authClient.isMobileUnchanged,
+  isMobileInvalid: authClient.isMobileInvalid,
+  isMobileChangeTicketInvalid: authClient.isMobileChangeTicketInvalid,
+  /** §3.6 — DELETE /api/me. */
+  deleteMyAccount: authClient.deleteMyAccount,
+  isDeleteBlockedByContract: authClient.isDeleteBlockedByContract,
+  isDeleteBlockedByDebt: authClient.isDeleteBlockedByDebt,
   registerCustomer: authClient.registerCustomer,
   buildRegisterDto: authClient.buildRegisterDto,
   uploadLicenseImage: authClient.uploadLicenseImage,
@@ -204,6 +227,13 @@ export const favoritesService = {
   toggleModelFavorite: favorites.toggleModelFavorite,
   savedKeysOf: favorites.savedKeysOf,
   clearFavorites: favorites.clearFavorites,
+  currentFavorites: favorites.currentFavorites,
+  apiFavoriteKey: favorites.apiFavoriteKey,
+  parseApiFavoriteKey: favorites.parseApiFavoriteKey,
+  listFavorites: favorites.listFavorites,
+  addFavorite: favorites.addFavorite,
+  removeFavorite: favorites.removeFavorite,
+  syncFavorites: favorites.syncFavorites,
 } as const;
 
 /** Chauffeur ("car with a driver") search values, saved search and priced trip. */

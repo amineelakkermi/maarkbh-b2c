@@ -1,15 +1,36 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Headset, Info, Smartphone, TriangleAlert, Phone, ShieldAlert, Trash2 } from "lucide-react";
+import { Headset, Info, Loader2, Smartphone, TriangleAlert, Phone, ShieldAlert, Trash2 } from "lucide-react";
 import { Button, Checkbox, Input, Modal, ModalFooter, useToast } from "@/components/ui";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { CodeStep } from "@/components/b2c/CodeStep";
 import { normalizeMobile } from "@/lib/b2c/customer";
 import { clearFavorites } from "@/lib/b2c/favorites";
 import { requestStatus, useRequests } from "@/lib/b2c/requests";
-import { deleteAccount, mobileTaken, officialName, useCustomer, type CustomerSession } from "@/lib/b2c/session";
+import {
+  deleteAccount,
+  mobileTaken,
+  officialName,
+  refreshCustomerSession,
+  useCustomer,
+  type CustomerSession,
+} from "@/lib/b2c/session";
+import {
+  deleteMyAccount,
+  isDeleteBlockedByContract,
+  isDeleteBlockedByDebt,
+  isMobileAlreadyUsed,
+  isMobileChangeTicketInvalid,
+  isMobileInvalid,
+  isMobileUnchanged,
+  sendMobileOtpCurrent,
+  sendMobileOtpNew,
+  verifyMobileOtpCurrent,
+  verifyMobileOtpNew,
+  type OtpProvider,
+} from "@/lib/b2c/auth-client";
 import { useContracts } from "@/lib/b2c/contracts";
 
 const T = (en: string, ar: string, isAr: boolean) => (isAr ? ar : en);
@@ -244,19 +265,110 @@ export function ChangePhoneModal({
   onLost: () => void;
 }) {
   const { signIn } = useCustomer();
+  const backend = customer.backend === true;
   const [step, setStep] = useState<PhoneStep>("old");
   const [raw, setRaw] = useState("");
   const [newMobile, setNewMobile] = useState("");
   const [error, setError] = useState("");
+  // §3.5 backend flow: send-current fires on open; the ticket verify-current
+  // returns unlocks send-new; verify-new rotates the session server-side.
+  const [ticket, setTicket] = useState("");
+  const [sendSec, setSendSec] = useState<number | undefined>();
+  const [sendState, setSendState] = useState<"busy" | "ready" | "failed">("ready");
+  const [newBusy, setNewBusy] = useState(false);
+  // Bumping this restarts the whole chain (fresh send-current + ticket).
+  const [flowNo, setFlowNo] = useState(0);
+
+  // State resets happen during render (open/restart transitions); the effect
+  // below only issues the send-current call — no synchronous setState there.
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevFlow, setPrevFlow] = useState(flowNo);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open && backend) {
+      setStep("old");
+      setRaw("");
+      setNewMobile("");
+      setError("");
+      setTicket("");
+      setSendSec(undefined);
+      setSendState("busy");
+    }
+  }
+  if (flowNo !== prevFlow) {
+    setPrevFlow(flowNo);
+    setStep("old");
+    setError("");
+    setTicket("");
+    setSendState("busy");
+  }
+
+  useEffect(() => {
+    if (!open || !backend || sendState !== "busy") return;
+    let live = true;
+    sendMobileOtpCurrent()
+      .then((s) => {
+        if (!live) return;
+        setSendSec(s.expiresInSeconds);
+        setSendState("ready");
+      })
+      .catch(() => {
+        if (live) setSendState("failed");
+      });
+    return () => {
+      live = false;
+    };
+  }, [open, backend, sendState, flowNo]);
+
+  // The OTP providers CodeStep calls for each code entry (backend flow).
+  const currentOtp: OtpProvider = {
+    requestOtp: () => sendMobileOtpCurrent(),
+    verifyOtp: async (_m, code) => {
+      const r = await verifyMobileOtpCurrent(code);
+      setTicket(r.mobileChangeTicket);
+    },
+  };
+  const newOtp: OtpProvider = {
+    requestOtp: () => sendMobileOtpNew(ticket, newMobile),
+    verifyOtp: (_m, code) =>
+      verifyMobileOtpNew(ticket, newMobile, code).then(() => undefined),
+  };
 
   function submitNew(e: React.FormEvent) {
     e.preventDefault();
     const n = normalizeMobile(raw);
     if (!n) return setError(T("Enter a valid Saudi mobile number, e.g. 05XXXXXXXX", "أدخل رقم جوال سعودي صحيح، مثال: 05XXXXXXXX", ar));
     if (n === customer.mobile) return setError(T("This is already your current number.", "هذا هو رقمك الحالي بالفعل.", ar));
-    if (mobileTaken(n)) return setError(T("This number is already used by another account.", "هذا الرقم مستخدم في حساب آخر.", ar));
-    setNewMobile(n);
-    setStep("newOtp");
+    if (!backend) {
+      if (mobileTaken(n)) return setError(T("This number is already used by another account.", "هذا الرقم مستخدم في حساب آخر.", ar));
+      setNewMobile(n);
+      setStep("newOtp");
+      return;
+    }
+    if (newBusy) return;
+    setNewBusy(true);
+    setError("");
+    sendMobileOtpNew(ticket, n)
+      .then((s) => {
+        setSendSec(s.expiresInSeconds);
+        setNewMobile(n);
+        setStep("newOtp");
+      })
+      .catch((err) => {
+        if (isMobileChangeTicketInvalid(err)) {
+          setError(T("The verification expired — confirm your current number again.", "انتهت صلاحية التحقق — أكّد رقمك الحالي مجدداً.", ar));
+          setFlowNo((x) => x + 1);
+        } else if (isMobileAlreadyUsed(err)) {
+          setError(T("This number is already used by another account.", "هذا الرقم مستخدم في حساب آخر.", ar));
+        } else if (isMobileUnchanged(err)) {
+          setError(T("This is already your current number.", "هذا هو رقمك الحالي بالفعل.", ar));
+        } else if (isMobileInvalid(err)) {
+          setError(T("Enter a valid Saudi mobile number, e.g. 05XXXXXXXX", "أدخل رقم جوال سعودي صحيح، مثال: 05XXXXXXXX", ar));
+        } else {
+          setError(T("The code could not be sent — try again.", "تعذّر إرسال الرمز — حاول مجدداً.", ar));
+        }
+      })
+      .finally(() => setNewBusy(false));
   }
 
   const stepNo = step === "old" ? 1 : step === "new" ? 2 : 3;
@@ -280,14 +392,40 @@ export function ChangePhoneModal({
         )}
 
         {step === "old" && (
-          <CodeStep
-            ar={ar}
-            mobile={customer.mobile}
-            heading={false}
-            submitLabel={T("Verify", "تحقق", ar)}
-            onVerified={() => setStep("new")}
-            onHelp={onLost}
-          />
+          <>
+            {backend && sendState === "busy" && (
+              <div className="flex items-center justify-center gap-2 py-8 text-mk-ink-500">
+                <Loader2 size={18} className="animate-spin" aria-hidden="true" />
+                <span className="mk-body-sm">{T("Sending the code…", "جارٍ إرسال الرمز…", ar)}</span>
+              </div>
+            )}
+            {backend && sendState === "failed" && (
+              <div className="flex flex-col items-center gap-3 text-center">
+                <p className="mk-body-sm text-mk-ink-600">
+                  {T("The code could not be sent — try again.", "تعذّر إرسال الرمز — حاول مجدداً.", ar)}
+                </p>
+                <Button variant="outline" className="w-full justify-center" onClick={() => setFlowNo((x) => x + 1)}>
+                  {T("Try again", "حاول مجدداً", ar)}
+                </Button>
+              </div>
+            )}
+            {(!backend || sendState === "ready") && (
+              <>
+                {backend && error && <p className="mk-caption text-mk-danger">{error}</p>}
+                <CodeStep
+                  key={`old-${flowNo}`}
+                  ar={ar}
+                  mobile={customer.mobile}
+                  heading={false}
+                  submitLabel={T("Verify", "تحقق", ar)}
+                  otp={backend ? currentOtp : undefined}
+                  initialExpirySeconds={sendSec}
+                  onVerified={() => setStep("new")}
+                  onHelp={onLost}
+                />
+              </>
+            )}
+          </>
         )}
 
         {step === "new" && (
@@ -313,7 +451,8 @@ export function ChangePhoneModal({
                 ar,
               )}
             </Note>
-            <Button type="submit" className="w-full justify-center">
+            <Button type="submit" className="w-full justify-center" disabled={newBusy}>
+              {newBusy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : null}
               {T("Send code", "أرسل الرمز", ar)}
             </Button>
           </form>
@@ -325,7 +464,17 @@ export function ChangePhoneModal({
             mobile={newMobile}
             heading={false}
             submitLabel={T("Verify", "تحقق", ar)}
+            otp={backend ? newOtp : undefined}
+            initialExpirySeconds={sendSec}
             onVerified={() => {
+              if (backend) {
+                // Tokens were already rotated server-side; re-hydrating the
+                // session pulls the new mobile from GET /api/me.
+                refreshCustomerSession()
+                  .catch(() => {})
+                  .finally(() => setStep("done"));
+                return;
+              }
               // The number is swapped in this browser's session (other devices' sessions would be revoked by the backend).
               signIn({ ...customer, mobile: newMobile });
               setStep("done");
@@ -379,8 +528,12 @@ export function DeleteAccountModal({
   checks: DeleteCheck[];
 }) {
   const router = useRouter();
+  const { customer } = useCustomer();
   const [sure, setSure] = useState(false);
   const deleting = useRef(false);
+  const [busy, setBusy] = useState(false);
+  // The backend's own block answer (B2C.AccountDeleteBlocked.*), or a generic failure.
+  const [serverError, setServerError] = useState("");
   const blockers = checks.filter((c) => !c.ok).map((c) => c.fail);
   const blocked = blockers.length > 0;
 
@@ -419,22 +572,65 @@ export function DeleteAccountModal({
               onChange={setSure}
               label={T("I understand this can't be undone", "أفهم أنه لا يمكن التراجع عن هذا الإجراء", ar)}
             />
+            {serverError && (
+              <p className="mk-body-sm m-0 flex items-start gap-2 rounded-md bg-mk-danger-50 px-3 py-2 text-mk-danger-700">
+                <ShieldAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                {serverError}
+              </p>
+            )}
             <ModalActions>
               <Button variant="outline" onClick={onClose}>
                 {T("Keep my account", "إبقاء حسابي", ar)}
               </Button>
               <Button
                 variant="danger"
-                disabled={!sure}
+                disabled={!sure || busy}
                 onClick={() => {
                   // One delete only (a second click does nothing), and never if something blocking appeared since the screen was shown.
                   if (deleting.current || checks.some((c) => !c.ok)) return;
                   deleting.current = true;
-                  clearFavorites();
-                  deleteAccount();
-                  router.replace("/b2c");
+                  if (customer?.backend !== true) {
+                    clearFavorites();
+                    deleteAccount();
+                    router.replace("/b2c");
+                    return;
+                  }
+                  // Backend session — DELETE /api/me decides; the dedicated
+                  // route ends the server session + cookie on success.
+                  setBusy(true);
+                  setServerError("");
+                  deleteMyAccount()
+                    .then(() => {
+                      clearFavorites();
+                      deleteAccount();
+                      router.replace("/b2c");
+                    })
+                    .catch((err) => {
+                      deleting.current = false;
+                      setBusy(false);
+                      if (isDeleteBlockedByContract(err)) {
+                        setServerError(T(
+                          "You still have an active or paid contract — finish or close it first.",
+                          "ما زال لديك عقد نشط أو مدفوع — أنهِه أو أغلقه أولاً.",
+                          ar,
+                        ));
+                      } else if (isDeleteBlockedByDebt(err)) {
+                        setServerError(T(
+                          "You have an outstanding debt — settle it before deleting your account.",
+                          "لديك مديونية غير مسددة — سوِّها قبل حذف حسابك.",
+                          ar,
+                        ));
+                      } else {
+                        setServerError(T(
+                          "The account couldn't be deleted — try again.",
+                          "تعذّر حذف الحساب — حاول مجدداً.",
+                          ar,
+                        ));
+                      }
+                    });
                 }}
               >
+                {busy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : null}
                 {T("Delete account", "حذف الحساب", ar)}
               </Button>
             </ModalActions>

@@ -10,10 +10,13 @@
     "skipLibCheck": true,
     "esModuleInterop": true,
     "isolatedModules": true,
+    "jsx": "react-jsx",
     "noEmit": false,
     "rootDir": ".",
-    "outDir": ".test-build"
+    "outDir": ".test-build",
+    "baseUrl": ".",
+    "paths": { "@/*": ["*"] }
   },
-  "include": ["lib/b2c/api/**/*.ts", "lib/b2c/auth/**/*.ts", "lib/b2c/auth-client*.ts", "lib/b2c/locations*.ts", "lib/b2c/vehicles*.ts", "app/api/**/*.ts"],
+  "include": ["lib/b2c/api/**/*.ts", "lib/b2c/auth/**/*.ts", "lib/b2c/auth-client*.ts", "lib/b2c/locations*.ts", "lib/b2c/vehicles*.ts", "lib/b2c/offices*.ts", "lib/b2c/favorites*.ts", "lib/b2c/session*.ts", "app/api/**/*.ts", "app/b2c/search/search-api*.ts"],
   "exclude": ["node_modules"]
 }

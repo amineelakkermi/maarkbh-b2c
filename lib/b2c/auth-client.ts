@@ -83,17 +83,22 @@ export interface CustomerProfile {
   mobileE164?: string;
   identityType?: string | null;
   idNumber?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
   fullNameAr?: string | null;
   fullNameEn?: string | null;
+  displayName?: string | null;
   email?: string | null;
   address?: string | null;
   birthDate?: string | null;
+  hijriBirthDate?: string | null;
   isHijriBirthDate?: boolean | null;
   nationalityName?: string | null;
   passportNumber?: string | null;
   licenseNumber?: string | null;
   licenseExpiryDate?: string | null;
   licenseIssuePlace?: string | null;
+  licenseAttachmentId?: number | null;
   identityExpiryDate?: string | null;
 }
 
@@ -121,6 +126,7 @@ export function profileToSession(p: CustomerProfile): {
   type?: CustomerType;
   form?: CustomerForm;
   userId?: string;
+  displayName?: string;
 } {
   const mobile = normalizeMobile(p.mobileE164 ?? "") ?? "";
   const names = (p.fullNameAr ?? p.fullNameEn ?? "")
@@ -132,7 +138,10 @@ export function profileToSession(p: CustomerProfile): {
     : undefined;
 
   const form: CustomerForm = {};
-  if (names.length) {
+  // Explicit first/last win over the derived fullNameAr split.
+  if (p.firstName) form.first = p.firstName;
+  if (p.lastName) form.last = p.lastName;
+  if (!form.first && names.length) {
     form.first = names[0];
     if (names.length > 1) form.last = names.slice(1).join(" ");
   }
@@ -156,12 +165,19 @@ export function profileToSession(p: CustomerProfile): {
     else if (type === "gcc") form.gccIdExp = d;
     else if (type === "visitor") form.passportExp = d;
   }
+  // The backend attachment id of the licence photo on file — the PUT body
+  // echoes it back so the photo isn't dropped on an unrelated save.
+  if (p.licenseAttachmentId != null) {
+    form.licAttachmentId = String(p.licenseAttachmentId);
+  }
 
   return {
     mobile,
     backend: true,
     ...(type ? { type } : {}),
     ...(Object.keys(form).length ? { form } : {}),
+    // A backend displayName wins; a null one keeps the local override.
+    ...(p.displayName ? { displayName: p.displayName } : {}),
     ...(p.accountId != null ? { userId: `C-${p.accountId}` } : {}),
   };
 }
@@ -358,3 +374,221 @@ export async function putMyProfile(
 ): Promise<void> {
   await client.put("/me", dto);
 }
+
+// ---------------------------------------------------------------------------
+// §3.4 Profile — Save Changes (PUT /api/me, full documented body)
+// ---------------------------------------------------------------------------
+
+/** `PUT /api/me` — the documented §3.4 body (every field the API accepts;
+ *  `mobile` deliberately absent — it changes only through the OTP flow). */
+export interface UpdateProfileDto {
+  identityType: string;
+  idNumber: string;
+  firstName: string;
+  lastName: string;
+  fullNameAr: string | null;
+  fullNameEn: string | null;
+  displayName: string | null;
+  email: string | null;
+  address: string | null;
+  birthDate: string | null;
+  isHijriBirthDate: boolean;
+  hijriBirthDate: string | null;
+  passportNumber: string | null;
+  licenseNumber: string | null;
+  licenseExpiryDate: string | null;
+  licenseIssuePlace: string | null;
+  identityExpiryDate: string | null;
+  nationalityName: string | null;
+  licenseAttachmentId: number | null;
+}
+
+/** Builds the §3.4 PUT body from the edit form.
+ *  `licenseAttachmentId`: the profile's existing attachment id — kept unless
+ *  the caller supplies a new upload (`number`) or a removal (`null`). */
+export function buildUpdateProfileDto(input: {
+  type: CustomerType;
+  form: CustomerForm;
+  displayName?: string;
+  /** undefined → keep the id already on the profile (`form.licAttachmentId`). */
+  licenseAttachmentId?: number | null;
+}): UpdateProfileDto | null {
+  const { type, form } = input;
+  const idNumber = form[ID_NUMBER_KEY[type]]?.trim() ?? "";
+  const firstName = form.first?.trim() ?? "";
+  const lastName = form.last?.trim() ?? "";
+  if (!idNumber || !firstName || !lastName) return null;
+  const expKey = IDENTITY_EXPIRY_KEY[type];
+  const attach =
+    input.licenseAttachmentId !== undefined
+      ? input.licenseAttachmentId
+      : form.licAttachmentId
+        ? Number(form.licAttachmentId)
+        : null;
+  return {
+    identityType: CUSTOMER_TO_IDENTITY_TYPE[type],
+    idNumber,
+    firstName,
+    lastName,
+    fullNameAr: `${firstName} ${lastName}`,
+    fullNameEn: null,
+    displayName: trimmedOrNull(input.displayName),
+    email: trimmedOrNull(form.email),
+    address: trimmedOrNull(form.address),
+    // `birthDate` is Gregorian, so the flag stays false; the Hijri spelling
+    // the form collected goes beside it.
+    birthDate: trimmedOrNull(form.dob),
+    isHijriBirthDate: false,
+    hijriBirthDate: trimmedOrNull(form.dobHijri),
+    passportNumber: trimmedOrNull(form.passportNo),
+    licenseNumber: trimmedOrNull(form.licNo),
+    licenseExpiryDate: trimmedOrNull(form.licExp),
+    licenseIssuePlace: trimmedOrNull(form.licPlace),
+    identityExpiryDate: expKey ? trimmedOrNull(form[expKey]) : null,
+    nationalityName:
+      type === "gcc"
+        ? trimmedOrNull(nationalityLabel(form.nationality ?? "", false))
+        : trimmedOrNull(form.nationality),
+    licenseAttachmentId: attach != null && Number.isFinite(attach) ? attach : null,
+  };
+}
+
+/** `PUT /api/me` — Save Changes; the response is the same shape as `GET /me`
+ *  and becomes the session's new source of truth. */
+export async function updateMyProfile(
+  dto: UpdateProfileDto,
+  client: B2cApiClient = b2cApiClient,
+): Promise<CustomerProfile> {
+  const res = await client.put<CustomerProfile>("/me", dto);
+  return res.data ?? {};
+}
+
+/** `POST /api/me/license` — uploads a new licence photo (multipart `file`;
+ *  same rules as the register upload). The contract guarantees
+ *  `licenseAttachmentId` on success (Postman: "Returns licenseAttachmentId
+ *  for PUT /api/me") — it must be echoed in the next PUT; a response without
+ *  one is malformed, not a photo that attached itself. */
+export async function uploadMyLicensePhoto(
+  dataUrl: string,
+  client: B2cApiClient = b2cApiClient,
+): Promise<{
+  licenseAttachmentId: number;
+  contentType?: string;
+  sizeBytes?: number;
+}> {
+  const form = new FormData();
+  form.append("file", dataUrlToFile(dataUrl, "license"));
+  const res = await client.upload<{
+    licenseAttachmentId?: number;
+    contentType?: string;
+    sizeBytes?: number;
+  }>("/me/license", form);
+  const id = res.data?.licenseAttachmentId;
+  if (typeof id !== "number") {
+    throw new ApiMalformedResponseError(res.status, JSON.stringify(res.raw));
+  }
+  return { ...res.data, licenseAttachmentId: id };
+}
+
+// ---------------------------------------------------------------------------
+// §3.5 Change mobile — the purpose-scoped OTP chain (ticket-carrying, Bearer)
+// ---------------------------------------------------------------------------
+
+/** The `expiresInSeconds`/`resendsRemaining`/`maskedMobile`/`channel` shape the
+ *  OTP send endpoints return. */
+export interface MobileOtpSend {
+  expiresInSeconds: number;
+  resendsRemaining?: number;
+  maskedMobile?: string;
+  channel?: string;
+}
+
+const mobileSend = (data: MobileOtpSend | undefined): MobileOtpSend => ({
+  ...data,
+  expiresInSeconds:
+    typeof data?.expiresInSeconds === "number" && data.expiresInSeconds > 0
+      ? data.expiresInSeconds
+      : OTP_FALLBACK_SECONDS,
+});
+
+/** Step 1a — `POST /api/me/mobile/otp/send-current` (empty body). */
+export async function sendMobileOtpCurrent(
+  client: B2cApiClient = b2cApiClient,
+): Promise<MobileOtpSend> {
+  const res = await client.post<MobileOtpSend>("/me/mobile/otp/send-current", {});
+  return mobileSend(res.data ?? undefined);
+}
+
+/** Step 1b — `POST /api/me/mobile/otp/verify-current` → `mobileChangeTicket`. */
+export async function verifyMobileOtpCurrent(
+  code: string,
+  client: B2cApiClient = b2cApiClient,
+): Promise<{ mobileChangeTicket: string; ticketExpiresInSeconds?: number }> {
+  const res = await client.post<{
+    mobileChangeTicket?: string;
+    ticketExpiresInSeconds?: number;
+  }>("/me/mobile/otp/verify-current", { code });
+  const ticket = res.data?.mobileChangeTicket;
+  if (!ticket) {
+    throw new ApiMalformedResponseError(res.status, JSON.stringify(res.raw));
+  }
+  return {
+    mobileChangeTicket: ticket,
+    ticketExpiresInSeconds: res.data?.ticketExpiresInSeconds,
+  };
+}
+
+/** Step 2 — `POST /api/me/mobile/otp/send-new` `{mobileChangeTicket, newMobile}`. */
+export async function sendMobileOtpNew(
+  mobileChangeTicket: string,
+  newMobile: string,
+  client: B2cApiClient = b2cApiClient,
+): Promise<MobileOtpSend> {
+  const res = await client.post<MobileOtpSend>("/me/mobile/otp/send-new", {
+    mobileChangeTicket,
+    newMobile: apiMobile(newMobile),
+  });
+  return mobileSend(res.data ?? undefined);
+}
+
+/** Step 3 — `POST /api/me/mobile/otp/verify-new`. The dedicated route rotates
+ *  the server-side session with the returned tokens, so this resolves with
+ *  only the safe fields — no tokens reach the browser. */
+export async function verifyMobileOtpNew(
+  mobileChangeTicket: string,
+  newMobile: string,
+  code: string,
+  client: B2cApiClient = b2cApiClient,
+): Promise<{ mobileE164?: string; accountId?: number }> {
+  const res = await client.post<{ mobileE164?: string; accountId?: number }>(
+    "/me/mobile/otp/verify-new",
+    { mobileChangeTicket, newMobile: apiMobile(newMobile), code },
+  );
+  return res.data ?? {};
+}
+
+/** `DELETE /api/me` — no body; success `{ deleted: true }`. The dedicated
+ *  route deletes the server session + cookie on success. */
+export async function deleteMyAccount(
+  client: B2cApiClient = b2cApiClient,
+): Promise<{ deleted?: boolean }> {
+  const res = await client.delete<{ deleted?: boolean }>("/me");
+  return res.data ?? {};
+}
+
+// ---------------------------------------------------------------------------
+// §3.5/§3.6 error codes (the guide names them B2C.*)
+// ---------------------------------------------------------------------------
+
+const hasCode = (err: unknown, code: string): boolean =>
+  isApiHttpError(err) && err.code === `B2C.${code}`;
+
+export const isMobileAlreadyUsed = (err: unknown) => hasCode(err, "MobileAlreadyUsed");
+export const isMobileUnchanged = (err: unknown) => hasCode(err, "MobileUnchanged");
+export const isMobileInvalid = (err: unknown) => hasCode(err, "MobileInvalid");
+export const isMobileChangeTicketInvalid = (err: unknown) =>
+  hasCode(err, "MobileChangeTicketInvalid");
+export const isDeleteBlockedByContract = (err: unknown) =>
+  hasCode(err, "AccountDeleteBlocked.InProgressContract");
+export const isDeleteBlockedByDebt = (err: unknown) =>
+  hasCode(err, "AccountDeleteBlocked.OpenDebt");

@@ -76,9 +76,17 @@ test("allowlist permits documented B2C routes", () => {
     ["/api/auth/refresh", "POST"],
     ["/api/me", "GET"],
     ["/api/me", "PUT"],
+    ["/api/me", "DELETE"],
+    ["/api/me/license", "POST"],
+    ["/api/me/mobile/otp/send-current", "POST"],
+    ["/api/me/mobile/otp/verify-current", "POST"],
+    ["/api/me/mobile/otp/send-new", "POST"],
+    ["/api/me/mobile/otp/verify-new", "POST"],
     ["/api/locations/suggest", "POST"],
     ["/api/vehicles/search", "POST"],
     ["/api/vehicles/1/42", "GET"],
+    ["/api/vehicles/1/42/photos/7", "GET"],
+    ["/api/offices/search", "POST"],
     ["/api/offices/1/2/vehicles", "GET"],
   ];
   for (const [path, method] of permitted) {
@@ -103,9 +111,9 @@ test("allowlist rejects unknown and foreign backend paths", () => {
 });
 
 test("allowlist rejects documented paths with wrong methods", () => {
-  assert.deepEqual(matchB2cRoute("/api/me", "DELETE"), {
+  assert.deepEqual(matchB2cRoute("/api/me", "PATCH"), {
     kind: "method-not-allowed",
-    allowedMethods: ["GET", "PUT"],
+    allowedMethods: ["GET", "PUT", "DELETE"],
   });
   assert.equal(matchB2cRoute("/api/locations/suggest", "GET")?.kind, "method-not-allowed");
   assert.equal(matchB2cRoute("/api/auth/otp/send", "GET")?.kind, "method-not-allowed");
@@ -203,6 +211,25 @@ test("multipart/form-data is forwarded with boundary + raw bytes", async () => {
   assert.ok(sent.byteLength > 0);
   const text = new TextDecoder().decode(sent);
   assert.match(text, /lic\.png/);
+});
+
+test("binary response bytes (vehicle photos) pass through unmodified", async () => {
+  const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0xff, 0xfe, 0x00, 0xa3]);
+  const { fetchImpl } = stubFetch(
+    () =>
+      new Response(bytes, {
+        status: 200,
+        headers: { "content-type": "image/png" },
+      }),
+  );
+  const res = await forwardB2cRequest(
+    req("/api/vehicles/1/42/photos/7"),
+    undefined,
+    fetchImpl,
+  );
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "image/png");
+  assert.deepEqual(new Uint8Array(await res.arrayBuffer()), bytes);
 });
 
 test("response status, content-type and body are preserved", async () => {
@@ -319,7 +346,7 @@ test("documented path with wrong method is rejected 405", async () => {
     return jsonResponse({});
   });
   const res = await forwardB2cRequest(
-    req("/api/me", { method: "DELETE" }),
+    req("/api/me", { method: "PATCH" }),
     undefined,
     fetchImpl,
   );

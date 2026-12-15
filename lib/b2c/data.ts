@@ -5,6 +5,7 @@ import {
   Leaf,
   Sparkles,
   Users,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 import { useSyncExternalStore } from "react";
@@ -17,7 +18,7 @@ import {
   loadStoredMarketplace,
   OFFICE_NAME,
   type Car as FleetCar,
-} from "@/lib/data";
+} from "../data";
 
 /* Illustrative B2C catalogue + search options shared by the landing page and
    the search-results page — real listings come from each office's own fleet
@@ -299,6 +300,7 @@ export const TAGS = {
   family: { en: "Family", ar: "عائلية", icon: Users, variant: "success" },
   premium: { en: "Premium", ar: "فاخرة", icon: Crown, variant: "violet" },
   newModel: { en: "New model", ar: "موديل جديد", icon: Sparkles, variant: "success" },
+  instant: { en: "Instant booking", ar: "حجز فوري", icon: Zap, variant: "success" },
 } satisfies Record<string, CarTag>;
 
 export const CATEGORY_LABEL: Record<Category, { en: string; ar: string }> = {
@@ -1449,6 +1451,14 @@ export type Trip = {
   near?: string;
   /** "1" = the car is rented with a driver (only offices that have drivers; their daily fee is added to the price). */
   driver?: string;
+  /** API place identifiers of the pick-up spot (from the locations typeahead) — car screens pass them on so API pages can re-resolve the area. */
+  placeId?: string;
+  placeType?: string;
+  /** API place id of the return city (used to match inter-city fees on the detail endpoint). */
+  returnPlaceId?: string;
+  /** Display names of an API return city that has no local CITIES row. */
+  returnPlaceNameEn?: string;
+  returnPlaceNameAr?: string;
   /** The car is delivered to the customer; the distance and fee are worked out from the chosen branch. */
   deliver?: boolean;
   pin?: { lat: number; lng: number } | null;
@@ -1471,6 +1481,11 @@ const tripQuery = (trip?: Trip) => {
   if (trip?.returnCity) q.set("returnCity", trip.returnCity);
   if (trip?.near) q.set("near", trip.near);
   if (trip?.driver) q.set("driver", trip.driver);
+  if (trip?.placeId) q.set("placeId", trip.placeId);
+  if (trip?.placeType) q.set("placeType", trip.placeType);
+  if (trip?.returnPlaceId) q.set("returnPlaceId", trip.returnPlaceId);
+  if (trip?.returnPlaceNameEn) q.set("returnPlaceNameEn", trip.returnPlaceNameEn);
+  if (trip?.returnPlaceNameAr) q.set("returnPlaceNameAr", trip.returnPlaceNameAr);
   if (trip?.monthly) q.set("monthly", "1");
   // Delivery to the customer and collection from the customer are independent services.
   if (trip?.deliver) {
