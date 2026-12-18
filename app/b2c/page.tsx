@@ -16,10 +16,10 @@ import {
   ArrowLeft,
   ArrowRight,
   BadgeCheck,
+  Building2,
   CalendarCheck,
   CreditCard,
   MapPin,
-  Star,
   Search,
   Wallet,
   Clock,
@@ -36,7 +36,6 @@ import {
 import type { AccordionItem } from "@/components/ui";
 import { Footer } from "@/components/b2c/Footer";
 import { CarCarousel } from "@/components/b2c/CarCarousel";
-import { OfficeMark } from "@/components/b2c/OfficeMark";
 import { CarCard } from "@/components/b2c/CarCard";
 import { LandingHeader } from "@/components/b2c/LandingHeader";
 import { plusDays, useDefaultTrip } from "@/components/b2c/useDefaultTrip";
@@ -54,11 +53,16 @@ import {
   MONTHLY_DAYS,
   monthlyDiscountOf,
   monthlyOffer,
-  type OfficeKey,
   countBranches,
-  officeCity,
 } from "@/lib/b2c/data";
 import { useAutoHideOnScroll, useSmoothScroll } from "@/lib/landing-scroll";
+import { isApiAbortError } from "@/lib/b2c/api";
+import { suggestPlaces } from "@/lib/b2c/locations";
+import {
+  placeCityName,
+  searchOffices,
+  type OfficeSearchItem,
+} from "@/lib/b2c/offices";
 
 const T = (en: string, ar: string, isAr: boolean) => (isAr ? ar : en);
 
@@ -858,15 +862,59 @@ function CircleReveal({ children }: { children: React.ReactNode }) {
 function PartnersSection() {
   const { dir } = useAdmin();
   const ar = dir === "rtl";
-  const all = Object.keys(OFFICES) as OfficeKey[];
-  // Filter the partners by city; the circle's figures follow the filter. Nothing here navigates away.
-  const [city, setCity] = useState<string>("all");
-  const cities = Array.from(new Set(all.map((k) => OFFICES[k].cityEn))).map((en) => ({
-    en,
-    ar: all.map((k) => OFFICES[k]).find((o) => o.cityEn === en)!.cityAr,
-    count: all.filter((k) => OFFICES[k].cityEn === en).length,
-  }));
-  const visible = city === "all" ? all : all.filter((k) => OFFICES[k].cityEn === city);
+  /* The partner offices come from POST /api/offices/search. The endpoint
+   *  requires a place, so the country (Saudi Arabia, resolved through the
+   *  documented locations suggest) scopes the search to the whole network —
+   *  the section predates any trip/location context. */
+  const [items, setItems] = useState<OfficeSearchItem[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void (async () => {
+      try {
+        const country = (
+          await suggestPlaces({
+            q: "Saudi Arabia",
+            placeTypes: ["Country"],
+            limit: 3,
+            signal: ctrl.signal,
+          })
+        ).find((i) => i.placeType === "Country");
+        if (!country) {
+          setFailed(true);
+          return;
+        }
+        const res = await searchOffices(
+          {
+            placeId: country.placeId,
+            placeType: "Country",
+            lat: null,
+            lng: null,
+            pageNumber: 1,
+            pageSize: 50,
+          },
+          { signal: ctrl.signal },
+        );
+        if (!ctrl.signal.aborted) setItems(res.data?.items ?? []);
+      } catch (err) {
+        if (!ctrl.signal.aborted && !isApiAbortError(err)) setFailed(true);
+      }
+    })();
+    return () => ctrl.abort();
+  }, []);
+
+  // Filter the partners by city; the circle's figures follow the filter.
+  // `0` buckets the (rare) office whose cityPlaceId is missing.
+  const all = items ?? [];
+  const [city, setCity] = useState<number | "all">("all");
+  const cities = Array.from(new Set(all.map((o) => o.cityPlaceId ?? 0)))
+    .sort((a, b) => a - b)
+    .map((id) => ({
+      id,
+      name: placeCityName(id || null),
+      count: all.filter((o) => (o.cityPlaceId ?? 0) === id).length,
+    }));
+  const visible = city === "all" ? all : all.filter((o) => (o.cityPlaceId ?? 0) === city);
   return (
     <CircleReveal>
     <Section id="partners" className="bg-mk-blue-50/60">
@@ -887,19 +935,36 @@ function PartnersSection() {
         />
       </Reveal>
       <Reveal delayMs={80}>
-        <div role="group" aria-label={T("Filter by city", "تصفية حسب المدينة", ar)} className="mt-8 flex flex-wrap justify-center gap-2 md:mt-10">
-          <Chip size="md" active={city === "all"} aria-pressed={city === "all"} onClick={() => setCity("all")}>
-            {T(`All (${all.length})`, `الكل (${all.length})`, ar)}
-          </Chip>
-          {cities.map((c) => (
-            <Chip key={c.en} size="md" active={city === c.en} aria-pressed={city === c.en} onClick={() => setCity(c.en)}>
-              {T(c.en, c.ar, ar)} ({c.count})
+        {items != null && items.length > 0 && (
+          <div role="group" aria-label={T("Filter by city", "تصفية حسب المدينة", ar)} className="mt-8 flex flex-wrap justify-center gap-2 md:mt-10">
+            <Chip size="md" active={city === "all"} aria-pressed={city === "all"} onClick={() => setCity("all")}>
+              {T(`All (${all.length})`, `الكل (${all.length})`, ar)}
             </Chip>
-          ))}
-        </div>
+            {cities.map((c) => (
+              <Chip key={c.id} size="md" active={city === c.id} aria-pressed={city === c.id} onClick={() => setCity(c.id)}>
+                {c.name ? T(c.name.en, c.name.ar, ar) : T("Other", "أخرى", ar)} ({c.count})
+              </Chip>
+            ))}
+          </div>
+        )}
         {/* The capsules of the offices in view. */}
         <div key={city} className="mt-10 flex flex-col items-center md:mt-14">
-          <PartnerGrid offices={visible} ar={ar} />
+          {items == null && !failed && (
+            <p className="mk-caption text-mk-ink-500">
+              {T("Loading offices…", "جارٍ تحميل المكاتب…", ar)}
+            </p>
+          )}
+          {failed && (
+            <p className="mk-caption text-mk-ink-500">
+              {T("The offices couldn't be loaded right now.", "تعذّر تحميل المكاتب حالياً.", ar)}
+            </p>
+          )}
+          {items != null && items.length === 0 && !failed && (
+            <p className="mk-caption text-mk-ink-500">
+              {T("No offices to show yet.", "لا توجد مكاتب للعرض بعد.", ar)}
+            </p>
+          )}
+          {items != null && items.length > 0 && <PartnerGrid offices={visible} ar={ar} />}
         </div>
       </Reveal>
     </Section>
@@ -909,7 +974,7 @@ function PartnersSection() {
 
 /** The capsules. Like the circle, they grow in (from 80%, fading up) one after the other when they scroll into view, and again whenever the
  *  city tab changes (the parent re-keys this grid then). */
-function PartnerGrid({ offices, ar }: { offices: OfficeKey[]; ar: boolean }) {
+function PartnerGrid({ offices, ar }: { offices: OfficeSearchItem[]; ar: boolean }) {
   const ref = useRef<HTMLUListElement>(null);
   const [seen, setSeen] = useState(false);
   useEffect(() => {
@@ -929,35 +994,41 @@ function PartnerGrid({ offices, ar }: { offices: OfficeKey[]; ar: boolean }) {
   }, []);
   return (
     <ul ref={ref} className="flex w-full min-w-0 max-w-[49.5rem] flex-wrap justify-center gap-3">
-      {offices.map((key, i) => (
+      {offices.map((o, i) => (
         <li
-          key={key}
+          key={`${o.tenantId}-${o.branchId}`}
           className="flex w-[calc(33.333%-0.5rem)] transition-[opacity,transform] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
           style={{ opacity: seen ? 1 : 0, transform: seen ? "none" : "scale(0.8)", transitionDelay: seen ? `${i * 70}ms` : "0ms" }}
         >
-          <PartnerCapsule office={key} ar={ar} />
+          <PartnerCapsule office={o} ar={ar} />
         </li>
       ))}
     </ul>
   );
 }
 
-/** A partner capsule: the logo in a circle at one end, then the name, rating and city. All the same width, so the rows line up. */
-function PartnerCapsule({ office, ar }: { office: OfficeKey; ar: boolean }) {
-  const o = OFFICES[office];
+/** A partner capsule (real offices/search row): the branch icon in a circle,
+ *  then the office name and its city. The contract carries no logo or rating —
+ *  nothing is invented. */
+function PartnerCapsule({ office, ar }: { office: OfficeSearchItem; ar: boolean }) {
+  const city = placeCityName(office.cityPlaceId);
   return (
-    <Link href={`/b2c/offices/${office}?city=${officeCity(office)}`} className="mk-surface group relative flex w-full flex-col items-center gap-2 overflow-hidden rounded-2xl border border-transparent p-3 text-center md:flex-row md:gap-3 md:rounded-pill md:p-2 md:pe-6 md:text-start transition-[translate,border-color,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-mk-blue-500/50 hover:ring-4 hover:ring-mk-blue-500/10 no-underline">
+    <Link href={`/b2c/offices/${office.tenantId}-${office.branchId}`} className="mk-surface group relative flex w-full flex-col items-center gap-2 overflow-hidden rounded-2xl border border-transparent p-3 text-center md:flex-row md:gap-3 md:rounded-pill md:p-2 md:pe-6 md:text-start transition-[translate,border-color,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-mk-blue-500/50 hover:ring-4 hover:ring-mk-blue-500/10 no-underline">
       {/* A blue wash that fades in under the content on hover. */}
       <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-mk-blue-500/10 opacity-0 transition-opacity duration-300 ease-out group-hover:opacity-100" />
-      <OfficeMark office={office} size={44} className="relative !rounded-full transition-transform duration-300 ease-out group-hover:scale-110" />
+      <span className="relative grid size-11 shrink-0 place-items-center !rounded-full bg-mk-blue-500/10 text-mk-blue-600 transition-transform duration-300 ease-out group-hover:scale-110">
+        <Building2 size={20} aria-hidden="true" />
+      </span>
       <span className="relative flex min-w-0 flex-col items-center md:items-start">
-        <span className="mk-body-sm line-clamp-2 font-medium text-mk-ink-900 md:line-clamp-none md:truncate">{T(o.en, o.ar, ar)}</span>
-        <span className="mk-caption flex flex-wrap items-center justify-center gap-x-2 text-mk-ink-500 md:justify-start md:flex-nowrap">
-          <Star size={11} fill="currentColor" className="text-mk-warning" aria-hidden="true" />
-          <span className="text-mk-ink-700">{o.rating}</span>
-          <span aria-hidden="true">·</span>
-          <span className="truncate">{T(o.cityEn, o.cityAr, ar)}</span>
+        <span className="mk-body-sm line-clamp-2 font-medium text-mk-ink-900 md:line-clamp-none md:truncate">
+          {T(office.nameEn, office.nameAr, ar)}
         </span>
+        {city && (
+          <span className="mk-caption flex items-center gap-1.5 text-mk-ink-500">
+            <MapPin size={11} aria-hidden="true" />
+            <span className="truncate">{T(city.en, city.ar, ar)}</span>
+          </span>
+        )}
       </span>
     </Link>
   );

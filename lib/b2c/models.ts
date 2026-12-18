@@ -80,6 +80,14 @@ export type {
   ExtensionRequest,
 } from "./requests";
 
+
+export type {
+  CreateCustomerRequestPayload,
+  CustomerRequestSummary,
+  CustomerRequestDetails,
+  CustomerRequestsResponse,
+} from "./requests-api";
+
 export type { ContractRow } from "./contracts";
 
 export type { CustomerSession, PastContract } from "./session";

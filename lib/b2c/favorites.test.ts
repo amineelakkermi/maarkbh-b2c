@@ -145,6 +145,34 @@ test("a failed authed write reverts the optimistic state", async () => {
   }
 });
 
+// --- useSyncExternalStore snapshot stability ---------------------------------
+
+test("currentFavorites returns the same reference until a source changes", () => {
+  signInBackend();
+  const { restore } = queueFetch(
+    envelope({ tenantId: 1, vehicleId: 99, savedKey: "1:99", createdAt: "x" }),
+    new Response(null, { status: 204 }),
+  );
+  try {
+    // Merged remote+local list: identical reads must reuse one array —
+    // a fresh literal each call loops useSyncExternalStore forever.
+    toggleFavorite("api-1-99");
+    const a = currentFavorites();
+    assert.deepEqual(a, ["api-1-99"]);
+    assert.equal(currentFavorites(), a);
+    assert.equal(currentFavorites(), a);
+
+    // A real change yields a new reference, which is stable again afterwards.
+    toggleFavorite("api-1-99");
+    const b = currentFavorites();
+    assert.notEqual(b, a);
+    assert.deepEqual(b, []);
+    assert.equal(currentFavorites(), b);
+  } finally {
+    restore();
+  }
+});
+
 // --- guest → account merge ---------------------------------------------------
 
 test("sync pushes missing guest vehicles, merges, and clears only synced keys", async () => {

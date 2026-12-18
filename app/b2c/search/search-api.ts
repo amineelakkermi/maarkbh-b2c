@@ -90,6 +90,35 @@ export async function resolveReturnPlaceId(
   }
 }
 
+/** pickupPlaceId for `POST /api/requests`: the id captured when the pick-up
+ *  place came from the typeahead, else resolved through the documented
+ *  locations suggest (exact city-name match — same rule as the return place).
+ *  The requests contract has no lat/lng alternative, so an unresolved pick-up
+ *  city returns null and the caller must block rather than invent an id. */
+export async function resolvePickupPlaceId(
+  search: SearchValues,
+  signal?: AbortSignal,
+): Promise<number | null> {
+  const captured = Number(search.placeId);
+  if (search.placeId && Number.isFinite(captured)) return captured;
+  const city = CITIES.find((c) => c.value === baseCity(search.city || ""));
+  if (!city) return null;
+  try {
+    const items = await suggestPlaces({
+      q: city.en,
+      limit: 5,
+      placeTypes: ["City"],
+      signal,
+    });
+    const hit = items.find(
+      (i) => i.nameEn.toLowerCase() === city.en.toLowerCase() || i.nameAr === city.ar,
+    );
+    return hit?.placeId ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Documented category map (guide §3.8): sedan is a bodyType, not a category. */
 const CATEGORY_TO_API: Record<
   Exclude<CarFilterState["category"], "all">,

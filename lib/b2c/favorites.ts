@@ -1,12 +1,5 @@
 "use client";
 
-/* Saved cars (the heart) — guests keep `tenantId:vehicleId` vehicles (and the
- * older mock-catalogue keys) in localStorage; a backend session stores them on
- * the account through §3.13 (`GET/POST/DELETE /api/favorites`, Bearer
- * customer). The remote list is mirrored in module state and merged into the
- * same key list every consumer already reads, so one `includes(key)` works
- * for both sources. On sign-in the guest store is merged into the account and
- * only then cleared locally — nothing is dropped when a push fails. */
 
 import { useEffect, useSyncExternalStore } from "react";
 import { findGroup } from "./data";
@@ -17,9 +10,6 @@ const KEY = "mk-b2c-favorites";
 const EVENT = "mk-b2c-favorites-change";
 const EMPTY: string[] = [];
 
-// ---------------------------------------------------------------------------
-// Keys — one vehicle is `api-{tenantId}-{vehicleId}` (listing.id scheme).
-// ---------------------------------------------------------------------------
 
 /** The favorites key for a backend vehicle (identity = tenantId + vehicleId, §3.13). */
 export const apiFavoriteKey = (tenantId: number, vehicleId: number) =>
@@ -120,13 +110,26 @@ let remoteKeys: string[] = EMPTY;
 
 const remoteKeyOf = (i: FavoriteItem) => apiFavoriteKey(i.tenantId, i.vehicleId);
 
+/* useSyncExternalStore needs a stable snapshot: the merged list is memoized
+ *  and rebuilt only when one of its sources (remoteKeys / the local cache)
+ *  changes identity — an identical re-read returns the same reference, or the
+ *  store would force an infinite re-render loop. */
+let mergedRemote: string[] | null = null;
+let mergedLocal: string[] | null = null;
+let mergedValue: string[] = EMPTY;
+
 /** The snapshot every consumer sees: the account list (when the session is
  *  backend-backed) ahead of this device's guest list, without duplicates. */
 export function currentFavorites(): string[] {
   const local = readLocal();
   if (!remoteKeys.length || !hasBackendSession()) return local;
-  const remote = new Set(remoteKeys);
-  return [...remoteKeys, ...local.filter((k) => !remote.has(k))];
+  if (remoteKeys !== mergedRemote || local !== mergedLocal) {
+    const remote = new Set(remoteKeys);
+    mergedValue = [...remoteKeys, ...local.filter((k) => !remote.has(k))];
+    mergedRemote = remoteKeys;
+    mergedLocal = local;
+  }
+  return mergedValue;
 }
 
 function applyRemote(key: string, on: boolean) {

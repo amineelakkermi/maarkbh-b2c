@@ -9,6 +9,7 @@ import {
   apiGroupToListing,
   buildVehicleSearchRequest,
   resolvePickupPlace,
+  resolvePickupPlaceId,
   resolveReturnPlaceId,
   vehicleDetailToListing,
 } from "./search-api";
@@ -120,6 +121,52 @@ test("returnPlaceId is null without a return city or on a failed lookup", async 
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+// ---------------------------------------------------------------------------
+// resolvePickupPlaceId — the POST /api/requests pick-up id (no lat/lng fallback)
+// ---------------------------------------------------------------------------
+
+test("pickupPlaceId uses the captured typeahead id", async () => {
+  const id = await resolvePickupPlaceId({ ...BASE_SEARCH, placeId: "6", placeType: "City" });
+  assert.equal(id, 6);
+});
+
+test("pickupPlaceId resolves a local city through locations/suggest", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (() =>
+    Promise.resolve(
+      new Response(
+        JSON.stringify({
+          data: {
+            items: [
+              { placeId: 9, placeType: "City", nameEn: "Dammam", nameAr: "الدمام" },
+              { placeId: 8, placeType: "Governorate", nameEn: "Dammam Principality", nameAr: "الدمام" },
+            ],
+          },
+          message: null,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    )) as typeof fetch;
+  try {
+    const id = await resolvePickupPlaceId({ ...BASE_SEARCH, city: "dammam" });
+    assert.equal(id, 9);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("pickupPlaceId is null on a failed lookup or an unknown city", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (() => Promise.resolve(new Response("", { status: 500 }))) as typeof fetch;
+  try {
+    assert.equal(await resolvePickupPlaceId(BASE_SEARCH), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  // A value with no local city row has nothing to match against — no suggest call is even made.
+  assert.equal(await resolvePickupPlaceId({ ...BASE_SEARCH, city: "not-a-city" }), null);
 });
 
 // ---------------------------------------------------------------------------

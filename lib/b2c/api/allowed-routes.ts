@@ -1,7 +1,4 @@
-/* B2C backend route allowlist — server-side gate for the `/api` catch-all.
- * Only documented B2C endpoints (API guide + Postman) may be forwarded;
- * extend by adding one `{ path, methods }` entry.
- */
+
 
 import type { HttpMethod } from "./types";
 
@@ -37,6 +34,15 @@ export const B2C_ALLOWED_ROUTES: readonly AllowedB2cRoute[] = [
   // Favorites (§3.13) — Bearer customer.
   { path: /^\/api\/favorites$/, methods: ["GET", "POST"] },
   { path: /^\/api\/favorites\/\d+\/\d+$/, methods: ["DELETE"] },
+
+
+  // Customer Requests — all endpoints require Bearer customer.
+  { path: /^\/api\/requests$/, methods: ["GET", "POST"] },
+  { path: /^\/api\/requests\/\d+$/, methods: ["GET"] },
+  { path: /^\/api\/requests\/\d+\/cancel$/, methods: ["POST"] },
+  { path: /^\/api\/requests\/\d+\/proposal\/accept$/, methods: ["POST"] },
+  { path: /^\/api\/requests\/\d+\/proposal\/decline$/, methods: ["POST"] },
+
 
   // Locations.
   { path: /^\/api\/locations\/suggest$/, methods: ["POST"] },

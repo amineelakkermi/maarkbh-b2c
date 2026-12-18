@@ -9,12 +9,13 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   BadgeCheck,
   Building2,
   Car,
   CarFront,
+  CheckCircle2,
   Cog,
   Gauge,
   LoaderCircle,
@@ -32,12 +33,14 @@ import {
   Card,
   CheckboxRow,
   EmptyState,
+  Modal,
   Money,
 } from "@/components/ui";
 import { DetailHeader } from "@/components/b2c/DetailHeader";
 import { Footer } from "@/components/b2c/Footer";
 import { PageHeading } from "@/components/b2c/PageHeading";
 import { PhotoBento } from "@/components/b2c/PhotoBento";
+import { InlineSignIn } from "@/components/b2c/InlineSignIn";
 import { CarCard } from "@/components/b2c/CarCard";
 import { CarCarousel } from "@/components/b2c/CarCarousel";
 import { SaveShare } from "@/components/b2c/SaveShare";
@@ -48,6 +51,22 @@ import type { SearchValues } from "@/components/b2c/SearchBar";
 import { useFavorites, toggleFavorite } from "@/lib/b2c/favorites";
 import { isApiAbortError, isApiHttpError } from "@/lib/b2c/api";
 import { getVehicle, type VehicleDetail } from "@/lib/b2c/vehicles";
+import {
+  acceptCustomerProposal,
+  cancelCustomerRequest,
+  createCustomerRequest,
+  declineCustomerProposal,
+  getCustomerRequest,
+  isActiveContractExists,
+  isOfferMoved,
+  isOpenRequestExists,
+  isProfileIncomplete,
+  isTerminalRequestStatus,
+  isVehicleUnavailable,
+  type CustomerRequestDetails,
+} from "@/lib/b2c/requests-api";
+import { useCustomer } from "@/lib/b2c/session";
+import { RequestInFlight } from "@/components/b2c/RequestInFlight";
 import {
   CATEGORY_LABEL,
   CITIES,
@@ -67,6 +86,8 @@ import {
 } from "@/lib/b2c/data";
 import {
   fetchOfficeFleet,
+  resolvePickupPlaceId,
+  resolveReturnPlaceId,
   useAreaOffices,
   vehicleDetailToListing,
 } from "../../../search/search-api";
@@ -74,6 +95,8 @@ import {
 
 const T = (en: string, ar: string, isAr: boolean) => (isAr ? ar : en);
 const FALLBACK_IMG = "/assets/cars/camry_cutout.webp";
+/** Event/effect scope clock — `Date.now()` must not be called in render scope. */
+const now = () => Date.now();
 
 type DetailState =
   | { status: "loading" }
@@ -120,11 +143,24 @@ export function ApiVehicleDetail({
   const { dir } = useAdmin();
   const ar = dir === "rtl";
   const params = useSearchParams();
+  const router = useRouter();
   const favorites = useFavorites();
+  const { customer, authChecked } = useCustomer();
   const [state, setState] = useState<DetailState>({ status: "loading" });
   const [nonce, setNonce] = useState(0);
   const [picked, setPicked] = useState<string[]>([]);
   const [fleet, setFleet] = useState<VehicleDetail[] | null>(null);
+  const [requesting, setRequesting] = useState(false);
+  const [requestNote, setRequestNote] = useState<{ kind: "blocked" | "error"; text: string; href?: string; hrefText?: string } | null>(null);
+  const [signInOpen, setSignInOpen] = useState(false);
+  const [sent, setSent] = useState(false);
+  // The latest known state of the created request: the create response first,
+  // then every polled GET /api/requests/{id}.
+  const [tracked, setTracked] = useState<CustomerRequestDetails | null>(null);
+  const [actionBusy, setActionBusy] = useState<"cancel" | "accept" | "decline" | null>(null);
+  /** Last `secondsLeft` the backend reported, plus when — the countdown between polls is derived from it (a soft hint, refreshed each poll). */
+  const [secondsBase, setSecondsBase] = useState<{ seconds: number | null; at: number }>({ seconds: null, at: 0 });
+  const [clockNow, setClockNow] = useState(() => Date.now());
   const seq = useRef(0);
 
   const fromParams = (): SearchValues => ({
@@ -219,6 +255,49 @@ export function ApiVehicleDetail({
     setReturnFeeApplied(true);
     setPicked((l) => (l.includes("interCity") ? l : [...l, "interCity"]));
   }
+
+  const terminal = isTerminalRequestStatus(tracked?.status);
+
+  /* F4: poll GET /api/requests/{id} every 3s while the request is in a
+   *  non-terminal state — the documented mechanism (no SignalR: customer
+   *  tokens never reach the browser). Single-flight, stale-safe, aborts on
+   *  unmount and stops once the status is terminal. */
+  useEffect(() => {
+    const id = tracked?.id;
+    if (!sent || id == null || terminal) return;
+    const ctrl = new AbortController();
+    let inFlight = false;
+    const poll = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const res = await getCustomerRequest(id, { signal: ctrl.signal });
+        if (ctrl.signal.aborted || !res.data) return;
+        setTracked(res.data);
+        setSecondsBase({ seconds: res.data.secondsLeft ?? null, at: now() });
+      } catch {
+        /* transient poll failures are tolerated — the next tick retries */
+      } finally {
+        inFlight = false;
+      }
+    };
+    const timer = setInterval(poll, 3000);
+    return () => {
+      clearInterval(timer);
+      ctrl.abort();
+    };
+  }, [sent, tracked?.id, terminal]);
+
+  // A live window (offer secondsLeft, a proposal, or an approval hold) ticks
+  // a 1s clock so the countdowns count down between polls.
+  const clockWanted =
+    !terminal &&
+    (secondsBase.seconds != null || tracked?.holdsUntil != null || !!tracked?.proposal);
+  useEffect(() => {
+    if (!clockWanted) return;
+    const t = setInterval(() => setClockNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [clockWanted]);
 
   if (state.status === "loading" || state.status === "error" || !vehicle) {
     return (
@@ -343,6 +422,141 @@ export function ApiVehicleDetail({
 
   const otherCars = fleet ?? [];
   const officeHref = officePageHref(`${v.tenantId}-${v.branchId}` as OfficeKey, linkTrip);
+
+  /** POST /api/requests (Phase F2): both place ids must resolve before the
+   *  call — the contract has no lat/lng fallback, nothing is invented, and the
+   *  pick-up id is never reused for the return. A missing/unresolved id blocks
+   *  with a local validation message instead of sending. */
+  async function sendRequest() {
+    if (requesting || !vehicle || !pickupAt || !returnAt) return;
+    setRequesting(true);
+    setRequestNote(null);
+    try {
+      const pickupPlaceId = await resolvePickupPlaceId(trip);
+      /* BACKEND CLARIFICATION NEEDED — POST /api/requests returnPlaceId:
+       * when the trip has no separate return city there is no documented value
+       * (null? equal to pickupPlaceId?). Until the backend confirms, this case
+       * stays blocked — resolveReturnPlaceId returns null and nothing is sent. */
+      const returnPlaceId = await resolveReturnPlaceId(trip);
+      if (pickupPlaceId == null) {
+        setRequestNote({ kind: "blocked", text: T("Pick the pick-up city from the search suggestions first.", "اختر مدينة الاستلام من اقتراحات البحث أولاً.", ar) });
+        return;
+      }
+      if (returnPlaceId == null) {
+        setRequestNote({
+          kind: "blocked",
+          text: trip.returnCity
+            ? T("Couldn't confirm the return city — pick it from the search suggestions.", "تعذّر تأكيد مدينة الإرجاع — اخترها من اقتراحات البحث.", ar)
+            : T("A return place couldn't be confirmed for this trip yet.", "تعذّر تأكيد مكان الإرجاع لهذه الرحلة حالياً.", ar),
+        });
+        return;
+      }
+      const res = await createCustomerRequest({
+        tenantId: v.tenantId,
+        branchId: v.branchId,
+        vehicleId: v.vehicleId,
+        pickupPlaceId,
+        returnPlaceId,
+        pickupAt,
+        returnAt,
+        rentBeforeVat,
+        extrasAmount: chosen.reduce((sum, x) => sum + extraCost(x), 0) / vatDivisor,
+        vatAmount: total - subtotalBeforeVat,
+        totalAmount: total,
+      });
+      // The returned id/status are kept verbatim for the lifecycle view; a
+      // null data shows a generic success — nothing is fabricated.
+      setSent(true);
+      setTracked(res.data ?? null);
+      setSecondsBase({ seconds: res.data?.secondsLeft ?? null, at: now() });
+    } catch (err) {
+      if (isApiAbortError(err)) return;
+      const unauthorized =
+        isApiHttpError(err) && (err.status === 401 || err.code === "B2C.Unauthorized");
+      if (unauthorized) setSignInOpen(true);
+      setRequestNote({
+        kind: "error",
+        text: isProfileIncomplete(err)
+          ? T("Complete your profile to send a request.", "أكمل ملفك الشخصي لإرسال طلب.", ar)
+          : isOpenRequestExists(err)
+            ? T("You already have an open request.", "لديك طلب مفتوح بالفعل.", ar)
+            : isActiveContractExists(err)
+              ? T("You already have a contract.", "لديك عقد قائم.", ar)
+              : isVehicleUnavailable(err)
+                ? T("This car isn't available for these dates.", "هذه السيارة غير متاحة لهذه التواريخ.", ar)
+                : isOfferMoved(err)
+                  ? T("The offer moved on — refresh and try again.", "انتقل العرض — حدّث الصفحة وحاول مجدداً.", ar)
+                  : unauthorized
+                    ? T("Sign in to send a request.", "سجّل الدخول لإرسال طلب.", ar)
+                    : T("Couldn't send the request — try again.", "تعذّر إرسال الطلب — حاول مجدداً.", ar),
+        ...(isProfileIncomplete(err)
+          ? { href: "/b2c/account", hrefText: T("Complete your profile", "أكمل ملفك", ar) }
+          : isActiveContractExists(err)
+            ? { href: "/b2c/contracts", hrefText: T("View my contract", "عرض عقدي", ar) }
+            : {}),
+      });
+    } finally {
+      setRequesting(false);
+    }
+  }
+
+  /** The CTA's first step: the auth check must have finished before the
+   *  signed-in question is answered; only a backend session can send. Guests
+   *  get the sign-in surface, whose success continues this same action. */
+  function beginRequest() {
+    if (!authChecked || requesting || sent) return;
+    if (!customer?.backend) {
+      setSignInOpen(true);
+      return;
+    }
+    void sendRequest();
+  }
+
+  const secondsLeft =
+    secondsBase.seconds != null
+      ? Math.max(0, secondsBase.seconds - Math.floor((clockNow - secondsBase.at) / 1000))
+      : null;
+  const holdMsLeft =
+    tracked?.holdsUntil != null
+      ? Math.max(0, new Date(tracked.holdsUntil).getTime() - clockNow)
+      : null;
+  /* The proposal window is the documented `secondsLeft` while a proposal is
+   *  out; when the backend gives no secondsLeft the window is unknown and the
+   *  action stays allowed — the backend still enforces (B2C.Request.OfferMoved). */
+  const proposalOpen = !!tracked?.proposal && (secondsLeft == null || secondsLeft > 0);
+
+  /** One request action at a time (cancel / proposal accept / proposal
+   *  decline): re-reads the detail on success, refreshes on a stale offer. */
+  async function act(kind: "cancel" | "accept" | "decline") {
+    const id = tracked?.id;
+    if (actionBusy || id == null) return;
+    setActionBusy(kind);
+    try {
+      if (kind === "cancel") await cancelCustomerRequest(id);
+      else if (kind === "accept") await acceptCustomerProposal(id);
+      else await declineCustomerProposal(id);
+      const res = await getCustomerRequest(id);
+      if (res.data) {
+        setTracked(res.data);
+        setSecondsBase({ seconds: res.data.secondsLeft ?? null, at: now() });
+      }
+    } catch (err) {
+      if (isOfferMoved(err)) {
+        // The offer advanced meanwhile — show what it is now.
+        const res = await getCustomerRequest(id).catch(() => null);
+        if (res?.data) {
+          setTracked(res.data);
+          setSecondsBase({ seconds: res.data.secondsLeft ?? null, at: now() });
+        }
+      }
+      setRequestNote({
+        kind: "error",
+        text: T("The action couldn't be completed — try again.", "تعذّر تنفيذ الإجراء — حاول مجدداً.", ar),
+      });
+    } finally {
+      setActionBusy(null);
+    }
+  }
 
   return (
     <div className="mk-b2b-page mk-glow-page mk-glow-page--header isolate min-h-screen bg-mk-bg">
@@ -515,25 +729,137 @@ export function ApiVehicleDetail({
                   ar,
                 )}
               </p>
-              <Button
-                size="lg"
-                className="mt-3 w-full"
-                disabled
-                title={T(
-                  "Requests open with the booking phase",
-                  "تُفعَّل الطلبات مع مرحلة الحجز",
-                  ar,
-                )}
-              >
-                {T("Send request to this office", "إرسال الطلب لهذا المكتب", ar)}
-              </Button>
-              <p className="mk-caption mt-2 text-mk-ink-400">
-                {T(
-                  "Requests open once booking is wired to the API.",
-                  "تُفعَّل الطلبات عند ربط الحجز بالواجهة.",
-                  ar,
-                )}
-              </p>
+              {sent ? (
+                /* F4 lifecycle view — statuses exactly as the backend returns
+                   them; payment comes in a later phase. */
+                <div className="mt-3 rounded-xl border border-mk-border bg-mk-bg-elevated/50 p-4 text-start">
+                  {tracked?.id != null && (
+                    <p className="mk-caption text-mk-ink-500">
+                      {T(`Request #${tracked.id}`, `الطلب رقم ${tracked.id}`, ar)}
+                    </p>
+                  )}
+                  {tracked?.status === "Processing" ? (
+                    <>
+                      <div className="mt-1 flex justify-center">
+                        <RequestInFlight ar={ar} />
+                      </div>
+                      <p className="mk-body-sm mt-2 text-center font-semibold text-mk-ink-900">
+                        {T("Waiting for the office…", "بانتظار رد المكتب…", ar)}
+                      </p>
+                      <p className="mk-caption mt-0.5 text-center text-mk-ink-500">
+                        {secondsLeft != null && secondsLeft > 0
+                          ? T(`~${secondsLeft}s left on this office's window — the answer appears here.`, `تبقّى ~${secondsLeft} ثانية على مهلة هذا المكتب — سيظهر الرد هنا.`, ar)
+                          : T("The office is reviewing your request — the answer appears here.", "المكتب يراجع طلبك — سيظهر الرد هنا.", ar)}
+                      </p>
+                    </>
+                  ) : tracked?.status === "Approved" ? (
+                    <>
+                      <p className="mk-body-sm flex items-center gap-2 font-semibold text-mk-ink-900">
+                        <CheckCircle2 size={16} className="shrink-0 text-mk-success" aria-hidden="true" />
+                        {T("Approved", "تمت الموافقة", ar)}
+                      </p>
+                      <p className="mk-caption mt-1 text-mk-ink-500">
+                        {holdMsLeft != null
+                          ? T(`The car is held ~${Math.ceil(holdMsLeft / 60000)} min — payment opens with the next phase.`, `السيارة محجوزة ~${Math.ceil(holdMsLeft / 60000)} دقيقة — يُفتح الدفع في المرحلة التالية.`, ar)
+                          : T("Approved — payment opens with the next phase.", "تمت الموافقة — يُفتح الدفع في المرحلة التالية.", ar)}
+                      </p>
+                    </>
+                  ) : terminal ? (
+                    <p className="mk-body-sm font-semibold text-mk-danger">
+                      {tracked?.status === "Cancelled"
+                        ? T("Request cancelled.", "أُلغي الطلب.", ar)
+                        : tracked?.status === "Expired"
+                          ? T("The offer expired.", "انتهت مهلة العرض.", ar)
+                          : tracked?.status === "Completed"
+                            ? T("Request completed.", "اكتمل الطلب.", ar)
+                            : T("No office could take the request.", "لم يتمكن أي مكتب من قبول الطلب.", ar)}
+                    </p>
+                  ) : tracked?.status ? (
+                    /* Paid / Active / undocumented statuses: shown verbatim,
+                       no invented transition. */
+                    <p className="mk-body-sm font-semibold text-mk-ink-900">
+                      {T(`Status: ${tracked.status}`, `الحالة: ${tracked.status}`, ar)}
+                    </p>
+                  ) : (
+                    <p className="mk-body-sm flex items-center gap-2 font-semibold text-mk-ink-900">
+                      <CheckCircle2 size={16} className="shrink-0 text-mk-success" aria-hidden="true" />
+                      {T("Your request was submitted successfully.", "تم إرسال طلبك بنجاح.", ar)}
+                    </p>
+                  )}
+
+                  {/* Proposal — only while the backend says one is out and its
+                      window is open; the summary's exact fields are pending
+                      verification, so the documented actions carry it. */}
+                  {!!tracked?.proposal && !terminal && (
+                    <div className="mt-3 rounded-lg border border-mk-blue-500/30 p-3">
+                      <p className="mk-body-sm font-semibold text-mk-ink-900">
+                        {T("The office offered an alternative vehicle.", "اقترح المكتب مركبة بديلة.", ar)}
+                      </p>
+                      <p className="mk-caption mt-0.5 text-mk-ink-500">
+                        {proposalOpen
+                          ? secondsLeft != null
+                            ? T(`~${secondsLeft}s left to accept or decline.`, `تبقّى ~${secondsLeft} ثانية للقبول أو الرفض.`, ar)
+                            : T("Accept or decline it — the window is limited.", "اقبلها أو ارفضها — المهلة محدودة.", ar)
+                          : T("The offer window has closed.", "انتهت مهلة العرض.", ar)}
+                      </p>
+                      <div className="mt-2 flex gap-2">
+                        <Button size="sm" disabled={!proposalOpen || actionBusy != null} onClick={() => act("accept")}>
+                          {actionBusy === "accept" ? T("Accepting…", "جارٍ القبول…", ar) : T("Accept", "قبول", ar)}
+                        </Button>
+                        <Button size="sm" variant="outline" disabled={!proposalOpen || actionBusy != null} onClick={() => act("decline")}>
+                          {actionBusy === "decline" ? T("Declining…", "جارٍ الرفض…", ar) : T("Decline", "رفض", ar)}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Cancel is documented only while Processing. */}
+                  {tracked?.status === "Processing" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-3"
+                      disabled={actionBusy != null}
+                      onClick={() => act("cancel")}
+                    >
+                      {actionBusy === "cancel" ? T("Cancelling…", "جارٍ الإلغاء…", ar) : T("Cancel request", "إلغاء الطلب", ar)}
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <Button
+                  size="lg"
+                  className="mt-3 w-full"
+                  disabled={!authChecked || requesting || notForDates || !pickupAt || !returnAt}
+                  title={
+                    notForDates
+                      ? T("Not available for these dates", "غير متاحة لهذه التواريخ", ar)
+                      : undefined
+                  }
+                  onClick={beginRequest}
+                >
+                  {requesting
+                    ? T("Sending…", "جارٍ الإرسال…", ar)
+                    : T("Send request to this office", "إرسال الطلب لهذا المكتب", ar)}
+                </Button>
+              )}
+              {requestNote && (
+                <p
+                  className={`mk-caption mt-2 ${
+                    requestNote.kind === "error" ? "text-mk-danger" : "text-mk-ink-500"
+                  }`}
+                >
+                  {requestNote.text}
+                  {requestNote.href && (
+                    <>
+                      {" "}
+                      <Link href={requestNote.href} className="font-medium text-mk-blue-600 underline">
+                        {requestNote.hrefText ?? requestNote.href}
+                      </Link>
+                    </>
+                  )}
+                </p>
+              )}
             </Card>
 
             {/* The branch: the detail contract carries ids only; the name and
@@ -615,6 +941,24 @@ export function ApiVehicleDetail({
         )}
       </main>
       <Footer homeHref="/b2c" />
+
+      {/* Sign-in gate for sending a request: InlineSignIn verifies the OTP and
+          hydrates the session itself; onSignedIn resumes the send. */}
+      <Modal open={signInOpen} onClose={() => setSignInOpen(false)}>
+        <InlineSignIn
+          ar={ar}
+          onSignedIn={() => {
+            setSignInOpen(false);
+            void sendRequest();
+          }}
+          onNew={() =>
+            router.push(
+              `/b2c/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`,
+            )
+          }
+          newLabel={T("Create an account", "إنشاء حساب", ar)}
+        />
+      </Modal>
     </div>
   );
 }

@@ -383,7 +383,8 @@ function ReturnCityField({
           }
           // Coming back to the field before the last blur's timer ran: that timer must not close the list that is opening now.
           if (blurTimer.current) clearTimeout(blurTimer.current);
-          setTyped(false);
+          // An unfinished edit survives blur (blur only hides it behind the chosen-city fallback): bring it back so the text and the open list agree.
+          setTyped(query.trim() !== "");
           setOpen(true);
           e.currentTarget.select();
         }}
@@ -401,8 +402,15 @@ function ReturnCityField({
             // The map view has its own inputs and buttons: focus moving into them is not leaving the field (an outside click closes it, below).
             if (viewRef.current === "map") return;
             setOpen(false);
-            // The pick-up city can't be left empty: an unfinished search falls back to the chosen city.
-            if (pickup) setTyped(false);
+            // A completed name commits like a row click (typing "الدمام" then leaving picks الدمام). Anything else stays
+            // exactly as the customer typed it — the field never substitutes the default city for their text.
+            if (pickup) {
+              const pickable = matches.filter((m) => !m.soon);
+              const commit =
+                pickable.find((m) => m.en.toLowerCase() === q || m.ar === query.trim()) ??
+                (pickable.length === 1 ? pickable[0] : undefined);
+              if (commit) pick(commit);
+            }
           }, 120);
         }}
         onKeyDown={(e) => {

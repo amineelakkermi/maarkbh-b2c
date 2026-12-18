@@ -22,6 +22,7 @@ import * as authClient from "./auth-client";
 import * as locations from "./locations";
 import * as vehicles from "./vehicles";
 import * as officesApi from "./offices";
+import * as customerRequests from "./requests-api";
 
 /** Vehicle catalogue + search/availability: the listings every screen reads. */
 export const catalogueService = {
@@ -132,6 +133,17 @@ export const bookingService = {
   activateRequest: requests.activateRequest,
   setForegroundRequest: requests.setForegroundRequest,
 } as const;
+
+/** Customer Requests: real backend API (§ Requests). */
+export const customerRequestsService = {
+  create: customerRequests.createCustomerRequest,
+  list: customerRequests.getCustomerRequests,
+  detail: customerRequests.getCustomerRequest,
+  cancel: customerRequests.cancelCustomerRequest,
+  acceptProposal: customerRequests.acceptCustomerProposal,
+  declineProposal: customerRequests.declineCustomerProposal,
+} as const;
+
 
 /** Customer authentication: the signed-in session + the real login/register API calls. */
 export const authService = {

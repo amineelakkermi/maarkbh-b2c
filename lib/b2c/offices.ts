@@ -5,6 +5,7 @@
 
 import { b2cApiClient } from "./api";
 import type { ApiResult } from "./api";
+import { CITIES, OTHER_SAUDI_CITIES } from "./data";
 import type { PlaceType } from "./locations";
 import type { PagedResponse, VehicleDetail } from "./vehicles";
 
@@ -31,6 +32,31 @@ export interface OfficeSearchItem {
 }
 
 export type OfficeSearchResponse = PagedResponse<OfficeSearchItem>;
+
+/* Backend city placeIds → local city values, derived from the live places
+ *  master (`locations/suggest` answers text queries only — there is no
+ *  lookup-by-id, and the office search item carries `cityPlaceId` but no city
+ *  name). Extend when the backend publishes more cities; an unknown/null id
+ *  simply gets no city label. */
+const PLACE_ID_TO_CITY_VALUE: Record<number, string> = {
+  6: "riyadh",
+  9: "dammam",
+  11: "makkah",
+  15: "buraydah",
+};
+
+/** The display name of a `cityPlaceId` from the offices/search response. */
+export function placeCityName(
+  placeId: number | null | undefined,
+): { en: string; ar: string } | null {
+  const value = placeId != null ? PLACE_ID_TO_CITY_VALUE[placeId] : undefined;
+  if (!value) return null;
+  return (
+    CITIES.find((c) => c.value === value) ??
+    OTHER_SAUDI_CITIES.find((c) => c.value === value) ??
+    null
+  );
+}
 
 export async function searchOffices(
   request: OfficeSearchRequest,
