@@ -23,7 +23,6 @@ import {
   Star,
   Search,
   Trash2,
-  Timer,
   Loader2,
   CloudOff,
   RefreshCw,
@@ -51,22 +50,16 @@ import { CancelContractDialog } from "@/components/b2c/CancelContractDialog";
 import { DeleteReviewDialog, ReviewModal } from "@/components/b2c/ReviewModal";
 import ContractPreview from "@/components/shared/ContractPreview";
 import { TAJEER_LOOKUPS } from "@/lib/tajeer";
-import { PaymentModal } from "@/components/b2c/PaymentModal";
 import {
-  activateRequest,
-  approveRequest,
-  cancelRequest,
-  removeClosedRequests,
-  removeRequest,
   daysBetween,
-  rejectionReasonText,
-  closedReason,
   requestExtension,
-  requestStatus,
   useRequests,
-  type RequestStatus,
 } from "@/lib/b2c/requests";
-import { CARS, CITIES, OFFICES, baseCity, branchHref, carHref, findGroup, modelKey, officeCity, similarListings, useCatalogue, countBranches } from "@/lib/b2c/data";
+import {
+  getCustomerRequests,
+  type CustomerRequestSummary,
+} from "@/lib/b2c/requests-api";
+import { CARS, OFFICES, branchHref, carHref, findGroup, modelKey, useCatalogue, countBranches } from "@/lib/b2c/data";
 import { CarCard } from "@/components/b2c/CarCard";
 import { apiFavoriteKey, parseApiFavoriteKey, toggleFavorite, toggleModelFavorite, useFavorites } from "@/lib/b2c/favorites";
 import { getVehicle, type VehicleDetail } from "@/lib/b2c/vehicles";
@@ -77,7 +70,7 @@ import {
   updateMyProfile,
   uploadMyLicensePhoto,
 } from "@/lib/b2c/auth-client";
-import { isApiHttpError } from "@/lib/b2c/api";
+import { isApiAbortError, isApiHttpError } from "@/lib/b2c/api";
 import { DEMO_MOBILE, customerName, officialName, useCustomer } from "@/lib/b2c/session";
 import { CONTRACT_BADGE, contractListing, contractSnapshotFor, useContracts, type ContractRow } from "@/lib/b2c/contracts";
 import { BOOKINGS, CLIENTS } from "@/lib/data";
@@ -85,37 +78,54 @@ import { driverTypeLabel } from "@/lib/b2c/chauffeur-trip";
 
 const T = (en: string, ar: string, isAr: boolean) => (isAr ? ar : en);
 
-const REQUEST_STATUS: Record<
-  RequestStatus,
+/* The statuses the backend reports on GET /api/requests (guide §3.15). Any
+ * unrecognized status falls back to a neutral badge showing it verbatim. */
+const API_REQUEST_STATUS: Record<
+  string,
   {
     variant: "warning" | "info" | "success" | "neutral" | "danger";
     en: string;
     ar: string;
   }
 > = {
-  processing: {
+  Processing: {
     variant: "warning",
     en: "Awaiting office approval",
     ar: "بانتظار موافقة المكتب",
   },
-  approved: {
+  Approved: {
     variant: "info",
-    en: "Payment due",
-    ar: "بانتظار الدفع",
+    en: "Approved — payment due",
+    ar: "تمت الموافقة — بانتظار الدفع",
   },
-  paid: {
+  Paid: {
     variant: "info",
     en: "Paid — awaiting handover",
     ar: "تم الدفع — بانتظار التسليم",
   },
-  active: { variant: "success", en: "Contract active", ar: "العقد نشط" },
-  completed: { variant: "success", en: "Trip completed", ar: "اكتملت الرحلة" },
-  cancelled: { variant: "neutral", en: "Cancelled", ar: "ملغي" },
-  expired: {
-    variant: "danger",
-    en: "Payment window ended",
-    ar: "انتهت مهلة الدفع",
-  },
+  Active: { variant: "success", en: "Contract active", ar: "العقد نشط" },
+  Completed: { variant: "success", en: "Trip completed", ar: "اكتملت الرحلة" },
+  Declined: { variant: "danger", en: "Declined by the office", ar: "اعتذر المكتب" },
+  Rejected: { variant: "danger", en: "Declined by the office", ar: "اعتذر المكتب" },
+  Cancelled: { variant: "neutral", en: "Cancelled", ar: "ملغي" },
+  Expired: { variant: "danger", en: "Expired", ar: "انتهت المهلة" },
+};
+
+/* The request summary's display fields are not fully pinned down yet, so the
+ * row reads the documented ids plus a short list of likely names. */
+const reqStr = (r: CustomerRequestSummary, ...keys: string[]) => {
+  for (const k of keys) {
+    const v = r[k];
+    if (typeof v === "string" && v) return v;
+  }
+  return undefined;
+};
+const reqNum = (r: CustomerRequestSummary, ...keys: string[]) => {
+  for (const k of keys) {
+    const v = r[k];
+    if (typeof v === "number" && Number.isFinite(v)) return v;
+  }
+  return undefined;
 };
 
 const REQUESTS_SHOWN = 5;
@@ -132,13 +142,31 @@ function AccountContent() {
   // True once a session existed this visit — mid-page sign-out shows the card, never a redirect.
   const [sawCustomer, setSawCustomer] = useState(customer !== null);
   if (customer && !sawCustomer) setSawCustomer(true);
+  // Still mock: the extension dialog derives the customer's contract from it.
   const requests = useRequests();
-  // The Requests tab is a short working list, not an archive: a request that became a contract lives under Contracts, and only the
-  // last REQUESTS_SHOWN operations are shown. (The requests themselves are kept — contracts and the branch's history are built from them.)
-  const openRequests = requests
-    .filter((r) => !["paid", "active", "completed"].includes(requestStatus(r)) && !r.cancelledAfterPayment)
-    .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
-    .slice(0, REQUESTS_SHOWN);
+  /* The Requests tab lists the real customer requests (GET /api/requests,
+   * Bearer) — a short working list: the newest REQUESTS_SHOWN entries. */
+  const [apiRequests, setApiRequests] = useState<CustomerRequestSummary[]>([]);
+  const [apiRequestsState, setApiRequestsState] = useState<
+    "idle" | "loading" | "error" | "ready"
+  >("idle");
+  const [reqTick, setReqTick] = useState(0);
+  useEffect(() => {
+    if (!authChecked || !customer?.backend) return;
+    const ctrl = new AbortController();
+    getCustomerRequests({ pageSize: 50 }, { signal: ctrl.signal })
+      .then((res) => {
+        if (ctrl.signal.aborted) return;
+        setApiRequests(res.data?.items ?? []);
+        setApiRequestsState("ready");
+      })
+      .catch((err) => {
+        if (ctrl.signal.aborted || isApiAbortError(err)) return;
+        setApiRequestsState("error");
+      });
+    return () => ctrl.abort();
+  }, [authChecked, customer?.backend, reqTick]);
+  const shownRequests = apiRequests.slice(0, REQUESTS_SHOWN);
   useCatalogue(); // favourites resolve against the live catalogue
   const favoriteKeys = useFavorites();
   // One entry per model, however it was saved (the model itself, or one of its branches).
@@ -156,7 +184,6 @@ function AccountContent() {
   });
   const favoritesCount = favorites.length + apiFavorites.length;
   const avatarInput = useRef<HTMLInputElement>(null);
-  const [payingRef, setPayingRef] = useState<string | null>(null);
   // Extension of an active contract: the request being extended and the return date picked.
   const [extendingRef, setExtendingRef] = useState<string | null>(null);
   const [extendTo, setExtendTo] = useState("");
@@ -165,8 +192,6 @@ function AccountContent() {
   const [reviewing, setReviewing] = useState<ContractRow | null>(null);
   const [deletingReview, setDeletingReview] = useState<ContractRow | null>(null);
   const [cancelling, setCancelling] = useState<ContractRow | null>(null);
-  // Deleting previous (cancelled / expired) requests: one request's ref, or "all" of them, waiting for the confirmation.
-  const [deletingRequest, setDeletingRequest] = useState<string | null>(null);
   // The contracts list is paged: the reader picks 10, 20 or 50 rows a page.
   const [contractsPage, setContractsPage] = useState(1);
   const [contractsPageSize, setContractsPageSize] = useState(10);
@@ -462,7 +487,7 @@ function AccountContent() {
   const sectionTabs = (
     [
       { key: "contracts", icon: FileText, label: T("Contracts", "العقود", ar), count: contracts.length },
-      { key: "requests", icon: ClipboardList, label: T("Requests", "الطلبات", ar), count: openRequests.length },
+      { key: "requests", icon: ClipboardList, label: T("Requests", "الطلبات", ar), count: apiRequests.length },
       { key: "debts", icon: Wallet, label: T("Debts", "المديونيات", ar), count: debts.length },
       { key: "favorites", icon: Heart, label: T("Favorites", "المفضلة", ar), count: favorites.length },
     ] as { key: TabKey; icon: typeof FileText; label: string; count: number }[]
@@ -1145,31 +1170,58 @@ function AccountContent() {
               </div>
             )}
 
-            {/* Requests */}
+            {/* Requests — the real customer requests (GET /api/requests). */}
             {tab === "requests" && (
-              <div className={`mk-surface mk-card mk-card--frosted flex w-full min-w-0 flex-col rounded-lg p-4 lg:justify-self-stretch ${openRequests.length === 0 ? "lg:self-start" : ""}`}>
+              <div className={`mk-surface mk-card mk-card--frosted flex w-full min-w-0 flex-col rounded-lg p-4 lg:justify-self-stretch ${shownRequests.length === 0 ? "lg:self-start" : ""}`}>
                 <div className="mb-4 flex min-h-8 px-2 items-center justify-between gap-3">
                   <div className="mk-card-title text-mk-ink-900">
                     {T("My requests", "طلباتي", ar)}
                   </div>
-                  {openRequests.length > 0 && (
-                    <div className="flex items-center gap-3">
-                      {openRequests.filter((r) => ["cancelled", "expired"].includes(requestStatus(r))).length > 0 && (
-                        <Button variant="ghost" size="xs" className="!text-mk-ink-600 hover:!bg-mk-ink-100 hover:!text-mk-ink-900" onClick={() => setDeletingRequest("all")}>
-                          <Trash2 size={13} aria-hidden="true" /> {T("Delete all", "حذف الكل", ar)}
-                        </Button>
+                  {apiRequests.length > 0 && (
+                    <span className="mk-caption font-normal text-mk-ink-400">
+                      {T(
+                        `${apiRequests.length} on file`,
+                        `${apiRequests.length} طلب`,
+                        ar,
                       )}
-                      <span className="mk-caption font-normal text-mk-ink-400">
-                        {T(
-                          `${openRequests.length} on file`,
-                          `${openRequests.length} طلب`,
-                          ar,
-                        )}
-                      </span>
-                    </div>
+                    </span>
                   )}
                 </div>
-                {openRequests.length === 0 ? (
+                {/* "idle" (a backend session whose first fetch hasn't resolved
+                 *  yet) and "loading" (a retry in flight) both show the spinner. */}
+                {apiRequestsState !== "ready" && apiRequestsState !== "error" && customer?.backend ? (
+                  <div className="flex items-center justify-center gap-2 px-4 py-10 text-mk-ink-500">
+                    <Loader2 size={18} className="animate-spin text-mk-blue-600" aria-hidden="true" />
+                    <span className="mk-body-sm">{T("Loading your requests…", "جارٍ تحميل طلباتك…", ar)}</span>
+                  </div>
+                ) : apiRequestsState === "error" ? (
+                  <div className="flex flex-col items-center gap-4 px-4 pb-6 pt-3 text-center">
+                    <div className="flex size-16 items-center justify-center rounded-full bg-mk-danger-50 text-mk-danger">
+                      <CloudOff size={28} strokeWidth={1.75} />
+                    </div>
+                    <div className="flex max-w-sm flex-col gap-2">
+                      <div className="mk-card-title text-mk-ink-900">
+                        {T("Couldn't load your requests", "تعذّر تحميل طلباتك", ar)}
+                      </div>
+                      <p className="mk-body-sm text-mk-ink-500">
+                        {T(
+                          "The server didn't answer — check your connection and try again.",
+                          "لم يستجب الخادم — تحقق من اتصالك وحاول مجدداً.",
+                          ar,
+                        )}
+                      </p>
+                    </div>
+                    <Button
+                      onClick={() => {
+                        setApiRequestsState("loading");
+                        setReqTick((t) => t + 1);
+                      }}
+                    >
+                      <RefreshCw size={15} aria-hidden="true" />
+                      {T("Try again", "حاول مجدداً", ar)}
+                    </Button>
+                  </div>
+                ) : shownRequests.length === 0 ? (
                   <div className="flex flex-col items-center gap-4 px-4 pb-6 pt-3 text-center">
                     <div className="flex size-16 items-center justify-center rounded-full bg-mk-blue-50 text-mk-blue-600 [[data-theme=dark]_&]:bg-mk-blue-500/15">
                       <Search size={28} strokeWidth={1.75} />
@@ -1192,176 +1244,101 @@ function AccountContent() {
                   </div>
                 ) : (
                   <ul className="-mt-2 flex flex-col">
-                    {openRequests.map((r) => {
-                      const st = requestStatus(r);
-                        const car =
-                          CARS.find((c) => c.id === r.listingId) ??
-                          CARS.find((c) => r.listingIds?.includes(c.id)) ??
-                          CARS.find((c) => r.title.toLowerCase().startsWith(c.nameEn.toLowerCase()) || r.title.startsWith(c.nameAr));
-                        const why = closedReason(r);
-                        const whyText =
-                          // A request the customer withdrew needs no reason (they know); only the ones that ended without them do.
-                          why === "withdrawn"
-                            ? null
-                            : why === "no_branch"
-                              ? T("No office accepted it", "لم يقبل أي مكتب الطلب", ar)
-                              : null; // an expired payment is told with the branch that approved (in its response below)
+                    {shownRequests.map((r) => {
+                      const status = reqStr(r, "status");
+                      const badge =
+                        (status ? API_REQUEST_STATUS[status] : undefined) ?? {
+                          variant: "neutral" as const,
+                          en: status || "—",
+                          ar: status || "—",
+                        };
+                      const titleEn = reqStr(
+                        r,
+                        "vehicleNameEn",
+                        "vehicleTitleEn",
+                        "vehicleTitle",
+                        "title",
+                        "carNameEn",
+                      );
+                      const titleAr = reqStr(
+                        r,
+                        "vehicleNameAr",
+                        "vehicleTitleAr",
+                        "titleAr",
+                        "carNameAr",
+                      );
+                      const officeEn = reqStr(
+                        r,
+                        "officeNameEn",
+                        "branchNameEn",
+                        "officeName",
+                        "branchName",
+                      );
+                      const officeAr = reqStr(r, "officeNameAr", "branchNameAr");
+                      const pickupAt = reqStr(r, "pickupAt", "pickupDate", "pickupOn");
+                      const returnAt = reqStr(r, "returnAt", "returnDate", "returnOn");
+                      const total = reqNum(r, "totalAmount", "total", "amount");
+                      const tenantId = reqNum(r, "tenantId");
+                      const vehicleId = reqNum(r, "vehicleId");
+                      /* The tracked detail lives on the listing page — the
+                       * ?requestId= link re-opens it and keeps polling. */
+                      const href =
+                        tenantId != null && vehicleId != null
+                          ? `/b2c/cars/vehicle/${tenantId}-${vehicleId}?requestId=${r.id}`
+                          : undefined;
                       return (
                         <AccountRow
-                          key={r.ref}
-                          img={car?.img}
-                          title={r.title}
-                          meta={<bdi dir="ltr" className="font-mono text-mk-blue-600">{r.ref}</bdi>}
+                          key={r.id}
+                          title={
+                            titleEn || titleAr
+                              ? T(titleEn ?? titleAr!, titleAr ?? titleEn!, ar)
+                              : T(`Request #${r.id}`, `الطلب #${r.id}`, ar)
+                          }
+                          meta={
+                            <span className="flex flex-col gap-0.5">
+                              <bdi dir="ltr" className="font-mono text-mk-blue-600">
+                                {reqStr(r, "reference", "referenceNumber", "requestNumber", "ref") ??
+                                  `#${r.id}`}
+                              </bdi>
+                              {officeEn || officeAr ? (
+                                <span className="mk-caption text-mk-ink-500">
+                                  {T(officeEn ?? officeAr!, officeAr ?? officeEn!, ar)}
+                                </span>
+                              ) : null}
+                            </span>
+                          }
                           trip={
-                            r.from && r.to ? (
-                              <bdi dir="ltr" className="whitespace-nowrap">{r.details?.driver ? r.from : `${r.from} → ${r.to}`}</bdi>
+                            pickupAt || returnAt ? (
+                              <bdi dir="ltr" className="whitespace-nowrap">
+                                {pickupAt?.slice(0, 10) ?? "?"} → {returnAt?.slice(0, 10) ?? "?"}
+                              </bdi>
                             ) : undefined
                           }
                           price={
-                            r.amount ? (
-                              <div className="mk-label text-mk-ink-900">{r.amount.toLocaleString("en-US")} {T("SAR", "ريال", ar)}</div>
+                            total != null ? (
+                              <div className="mk-label text-mk-ink-900">
+                                {total.toLocaleString("en-US")} {T("SAR", "ريال", ar)}
+                              </div>
                             ) : (
                               <div className="mk-caption text-mk-ink-400">—</div>
                             )
                           }
-                          reason={
-                            whyText ? (
-                              <>
-                                <div className="mk-caption text-mk-ink-500">{T("Reason", "السبب", ar)}</div>
-                                <div className="mk-body-sm text-mk-danger">{whyText}</div>
-                              </>
-                            ) : (
-                              // No reason (the request is still going): an empty cell that only keeps the column in place.
-                              <div aria-hidden="true" />
-                            )
-                          }
+                          reason={<div aria-hidden="true" />}
                           status={
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <Badge variant={REQUEST_STATUS[st].variant}>
-                                {T(REQUEST_STATUS[st].en, REQUEST_STATUS[st].ar, ar)}
-                              </Badge>
-                              {r.details?.driver && (
-                                <Badge variant="info" size="sm">
-                                  <UserRoundCheck size={12} aria-hidden="true" />
-                                  {driverTypeLabel(r.details.driver.trip, ar)}
-                                </Badge>
-                              )}
-                            </div>
+                            <Badge variant={badge.variant}>
+                              {T(badge.en, badge.ar, ar)}
+                            </Badge>
                           }
                           below={
-                            <>
-                              {/* The branches' answers on one side, what can be done with the request on the other: one row. */}
-                              <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-                          {/* How the branches answered: who declined and why, who didn't reply in time. */}
-                          {(() => {
-                            const replies = r.attempts ?? [];
-                            if (replies.length === 0) return null;
-                            return (
-                              <div className="flex flex-col gap-2">
-                                <div className="mk-overline text-mk-ink-500">
-                                  {T("Office responses", "ردود المكاتب", ar)}
-                                </div>
-                                <ul className="flex flex-col gap-2">
-                                  {replies.map((a, i) => {
-                                    const why = rejectionReasonText(a.reason, ar);
-                                    const declined = a.result === "rejected";
-                                    const accepted = a.result === "accepted";
-                                    return (
-                                      <li key={`${a.office}-${i}`} className="min-w-0">
-                                        <p className="mk-body-sm text-mk-ink-700">
-                                          <span className="font-medium text-mk-ink-900">{a.office}</span>
-                                          {" — "}
-                                          <span className={accepted ? "text-mk-success" : declined ? "text-mk-danger" : "text-mk-ink-500"}>
-                                            {accepted ? T("approved", "وافق", ar) : declined ? T("declined", "اعتذر", ar) : T("didn't reply in time", "لم يرد في الوقت المحدد", ar)}
-                                          </span>
-                                        </p>
-                                        {declined && why && (
-                                          <p className="mk-caption mt-0.5 text-mk-ink-500">
-                                            {T("Reason: ", "السبب: ", ar)}
-                                            {why}
-                                          </p>
-                                        )}
-                                        {accepted && st === "expired" && (
-                                          <p className="mk-caption mt-0.5 text-mk-danger">
-                                            {T("Reason: ", "السبب: ", ar)}
-                                            {T("the payment window ended before payment", "انتهت مهلة الدفع قبل إتمام الدفع", ar)}
-                                          </p>
-                                        )}
-                                      </li>
-                                    );
-                                  })}
-                                </ul>
+                            href ? (
+                              <div className="flex justify-end">
+                                <Link href={href} className="no-underline">
+                                  <Button variant="outline" size="sm">
+                                    {T("Follow this request", "تابع الطلب", ar)}
+                                  </Button>
+                                </Link>
                               </div>
-                            );
-                          })()}
-                              {/* What can be done with the request, as buttons under the row: pay, or withdraw it, and so on. */}
-                              {(st === "approved" || st === "processing" || st === "active" || st === "paid") && (
-                                <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
-                                  {st === "approved" && (
-                                    <Button size="sm" onClick={() => setPayingRef(r.ref)}>
-                                      {T("Pay now", "ادفع الآن", ar)}
-                                    </Button>
-                                  )}
-                                  {(st === "processing" || st === "approved") && (
-                                    <Button variant="outline" size="sm" onClick={() => cancelRequest(r.ref)}>
-                                      {T("Cancel request", "إلغاء الطلب", ar)}
-                                    </Button>
-                                  )}
-                                  {st === "active" && (
-                                    <Button variant="outline" size="sm" onClick={() => setTab("contracts")}>
-                                      {T("View contract", "عرض العقد", ar)} <span dir="ltr">{r.contractId}</span>
-                                    </Button>
-                                  )}
-                                  {/* Until branches are connected, their two decisions are simulated here. */}
-                                  {st === "processing" && (
-                                    <Button variant="ghost" size="sm" onClick={() => approveRequest(r.ref)}>
-                                      {T("Simulate: office approves", "محاكاة: موافقة المكتب", ar)}
-                                    </Button>
-                                  )}
-                                  {st === "paid" && (
-                                    <Button variant="ghost" size="sm" onClick={() => activateRequest(r.ref)}>
-                                      {T("Simulate: office hands the car over", "محاكاة: تسليم المركبة من المكتب", ar)}
-                                    </Button>
-                                  )}
-                                </div>
-                              )}
-                              </div>
-                              {/* A request every office turned down (not one the customer withdrew, nor an expired payment): other offices that still have this one (or a close match), with where they are and how far. */}
-                              {why === "no_branch" && car && (() => {
-                                const cityValue = baseCity(car.city ?? officeCity(car.office));
-                                const origin = CITIES.find((c) => c.value === cityValue) ?? null;
-                                const options = similarListings(car, { city: cityValue, origin, limit: 3 });
-                                if (options.length === 0) return null;
-                                return (
-                                  <div className="mt-3 flex flex-col gap-2 border-t border-mk-ink-200 pt-3">
-                                    <div className="mk-overline text-mk-ink-500">{T("Similar cars at other offices", "سيارات مشابهة في مكاتب أخرى", ar)}</div>
-                                    <p className="mk-body-sm m-0 flex items-center gap-2 font-medium text-mk-blue-600">
-                                      <Timer size={16} className="shrink-0" aria-hidden="true" />
-                                      {T("These offers are held for you for 30 minutes", "هذه العروض متاحة لك لمدة 30 دقيقة", ar)}
-                                    </p>
-                                    <ul className="m-0 flex list-none flex-col divide-y divide-mk-ink-200 p-0">
-                                      {options.map(({ car: c, km, place }) => (
-                                        <li key={c.id}>
-                                          <Link href={branchHref(modelKey(c), c.id, { city: cityValue })} className="flex items-center justify-between gap-3 px-4 py-3 no-underline transition-colors duration-base ease-standard hover:bg-mk-ink-50">
-                                            <span className="flex min-w-0 flex-col gap-1">
-                                              <span className="mk-body-sm block truncate font-medium text-mk-ink-900">{T(c.nameEn, c.nameAr, ar)} {c.year}</span>
-                                              <span className="mk-caption block truncate text-mk-ink-500">{T(OFFICES[c.office].en, OFFICES[c.office].ar, ar)}</span>
-                                              <span className="mk-caption block truncate text-mk-ink-500">
-                                                {T(place.en, place.ar, ar)}
-                                                {km !== null && ` · ${T(`${km.toFixed(1)} km away`, `يبعد ${km.toFixed(1)} كم`, ar)}`}
-                                              </span>
-                                            </span>
-                                            <span className="mk-body-sm shrink-0 font-medium text-mk-ink-900">
-                                              {c.perDay.toLocaleString("en-US")} {T("SAR/day", "ر.س / يوم", ar)}
-                                            </span>
-                                          </Link>
-                                        </li>
-                                      ))}
-                                    </ul>
-                                  </div>
-                                );
-                              })()}
-                            </>
+                            ) : undefined
                           }
                         />
                       );
@@ -1472,38 +1449,6 @@ function AccountContent() {
         existing={reviewing ? myReviews.find((x) => x.contractId === reviewing.id) : undefined}
       />
 
-      <Modal
-        open={deletingRequest !== null}
-        onClose={() => setDeletingRequest(null)}
-        variant="centered"
-        size="sm"
-        title={deletingRequest === "all" ? T("Delete previous requests?", "حذف الطلبات السابقة؟", ar) : T("Delete this request?", "حذف الطلب؟", ar)}
-      >
-        <div dir={ar ? "rtl" : "ltr"} className="flex flex-col gap-4">
-          <p className="mk-body-sm text-mk-ink-600">
-            {deletingRequest === "all"
-              ? T("All your cancelled and expired requests will be removed from the list. Requests in progress and contracts are not affected.", "ستُحذف كل طلباتك الملغاة والمنتهية من القائمة. الطلبات الجارية والعقود لا تتأثر.", ar)
-              : T("This request will be removed from the list. Requests in progress and contracts are not affected.", "سيُحذف هذا الطلب من القائمة. الطلبات الجارية والعقود لا تتأثر.", ar)}
-          </p>
-          <ModalFooter>
-            <Button variant="outline" className="flex-1 justify-center" onClick={() => setDeletingRequest(null)}>
-              {T("Cancel", "إلغاء", ar)}
-            </Button>
-            <Button
-              variant="danger"
-              className="flex-1 justify-center"
-              onClick={() => {
-                if (deletingRequest === "all") removeClosedRequests();
-                else if (deletingRequest) removeRequest(deletingRequest);
-                setDeletingRequest(null);
-              }}
-            >
-              {T("Delete", "حذف", ar)}
-            </Button>
-          </ModalFooter>
-        </div>
-      </Modal>
-
       <CancelContractDialog
         open={cancelling !== null}
         onClose={() => setCancelling(null)}
@@ -1517,13 +1462,6 @@ function AccountContent() {
         onClose={() => setDeletingReview(null)}
         ar={ar}
         review={deletingReview ? myReviews.find((x) => x.contractId === deletingReview.id) : undefined}
-      />
-
-      <PaymentModal
-        open={payingRef !== null}
-        onClose={() => setPayingRef(null)}
-        request={requests.find((r) => r.ref === payingRef) ?? null}
-        ar={ar}
       />
 
       {customer && phoneDialog === "change" && (

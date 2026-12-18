@@ -258,6 +258,27 @@ export function ApiVehicleDetail({
 
   const terminal = isTerminalRequestStatus(tracked?.status);
 
+  /* Deep link (`?requestId=N`, e.g. from the account's requests tab): hydrate
+   *  the lifecycle view from the existing request instead of a fresh create —
+   *  the poll below then keeps tracking it. */
+  const requestIdParam = params.get("requestId");
+  useEffect(() => {
+    const id = requestIdParam ? Number(requestIdParam) : NaN;
+    if (!Number.isFinite(id) || sent) return;
+    const ctrl = new AbortController();
+    getCustomerRequest(id, { signal: ctrl.signal })
+      .then((res) => {
+        if (ctrl.signal.aborted || !res.data) return;
+        setSent(true);
+        setTracked(res.data);
+        setSecondsBase({ seconds: res.data.secondsLeft ?? null, at: now() });
+      })
+      .catch(() => {
+        /* stale or foreign id — the CTA stays available */
+      });
+    return () => ctrl.abort();
+  }, [requestIdParam, sent]);
+
   /* F4: poll GET /api/requests/{id} every 3s while the request is in a
    *  non-terminal state — the documented mechanism (no SignalR: customer
    *  tokens never reach the browser). Single-flight, stale-safe, aborts on
