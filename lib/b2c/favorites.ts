@@ -78,12 +78,14 @@ export type FavoriteItem = {
   createdAt: string;
 };
 
-export type FavoriteList = { items: FavoriteItem[] };
+/* GET /api/favorites returns the saved rows directly in `data` — a bare
+ *  array, no `items` wrapper. */
+export type FavoriteList = FavoriteItem[];
 
 export const listFavorites = (
   options: { signal?: AbortSignal } = {},
 ): Promise<ApiResult<FavoriteList>> =>
-  b2cApiClient.get<FavoriteList>("/favorites", { signal: options.signal });
+  b2cApiClient.get<FavoriteItem[]>("/favorites", { signal: options.signal });
 
 export const addFavorite = (
   tenantId: number,
@@ -161,7 +163,7 @@ export function syncFavorites(mark?: string): Promise<void> {
   if (mark && syncDoneFor === mark) return Promise.resolve();
   if (syncing) return syncing;
   syncing = (async () => {
-    const serverItems = (await listFavorites()).data?.items ?? [];
+    const serverItems = (await listFavorites()).data ?? [];
     const serverSet = new Set(serverItems.map(remoteKeyOf));
 
     const localApi = readLocal().flatMap((key) => {
@@ -183,7 +185,7 @@ export function syncFavorites(mark?: string): Promise<void> {
     // first list + optimistic pushes if the re-read fails.
     let merged = serverItems;
     try {
-      merged = (await listFavorites()).data?.items ?? serverItems;
+      merged = (await listFavorites()).data ?? serverItems;
     } catch {
       /* first list + pushes is still accurate */
     }

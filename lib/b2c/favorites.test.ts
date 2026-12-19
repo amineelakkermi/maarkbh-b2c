@@ -179,14 +179,12 @@ test("sync pushes missing guest vehicles, merges, and clears only synced keys", 
   store.set("mk-b2c-favorites", JSON.stringify(["api-1-99", "api-2-50", "najd-camry-1"]));
   signInBackend();
   const { calls, restore } = queueFetch(
-    envelope({ items: [{ tenantId: 1, vehicleId: 99, savedKey: "1:99", createdAt: "2026-12-01T18:00:00Z" }] }),
+    envelope([{ tenantId: 1, vehicleId: 99, savedKey: "1:99", createdAt: "2026-12-01T18:00:00Z" }]),
     envelope({ tenantId: 2, vehicleId: 50, savedKey: "2:50", createdAt: "2026-12-02T18:00:00Z" }),
-    envelope({
-      items: [
-        { tenantId: 1, vehicleId: 99, savedKey: "1:99", createdAt: "2026-12-01T18:00:00Z" },
-        { tenantId: 2, vehicleId: 50, savedKey: "2:50", createdAt: "2026-12-02T18:00:00Z" },
-      ],
-    }),
+    envelope([
+      { tenantId: 1, vehicleId: 99, savedKey: "1:99", createdAt: "2026-12-01T18:00:00Z" },
+      { tenantId: 2, vehicleId: 50, savedKey: "2:50", createdAt: "2026-12-02T18:00:00Z" },
+    ]),
   );
   try {
     await syncFavorites("u-1");
@@ -211,10 +209,10 @@ test("a failed push keeps that guest key locally (nothing silently dropped)", as
   store.set("mk-b2c-favorites", JSON.stringify(["api-1-99", "api-2-50"]));
   signInBackend();
   const { restore } = queueFetch(
-    envelope({ items: [] }),
+    envelope([]),
     notFound, // POST api-1-99 fails
     envelope({ tenantId: 2, vehicleId: 50, savedKey: "2:50", createdAt: "x" }),
-    envelope({ items: [{ tenantId: 2, vehicleId: 50, savedKey: "2:50", createdAt: "x" }] }),
+    envelope([{ tenantId: 2, vehicleId: 50, savedKey: "2:50", createdAt: "x" }]),
   );
   try {
     await syncFavorites("u-2");
