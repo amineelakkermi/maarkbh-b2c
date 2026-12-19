@@ -153,6 +153,8 @@ export function ApiVehicleDetail({
   const [requesting, setRequesting] = useState(false);
   const [requestNote, setRequestNote] = useState<{ kind: "blocked" | "error"; text: string; href?: string; hrefText?: string } | null>(null);
   const [signInOpen, setSignInOpen] = useState(false);
+  // On the code step "change number" takes the close button's place, as on the sign-in card.
+  const [signInCode, setSignInCode] = useState(false);
   const [sent, setSent] = useState(false);
   // The latest known state of the created request: the create response first,
   // then every polled GET /api/requests/{id}.
@@ -964,10 +966,22 @@ export function ApiVehicleDetail({
       <Footer homeHref="/b2c" />
 
       {/* Sign-in gate for sending a request: InlineSignIn verifies the OTP and
-          hydrates the session itself; onSignedIn resumes the send. */}
-      <Modal open={signInOpen} onClose={() => setSignInOpen(false)}>
+          hydrates the session itself; onSignedIn resumes the send. Same
+          centered, narrow dialog as the booking flow's auth step. */}
+      <Modal
+        open={signInOpen}
+        onClose={() => {
+          setSignInOpen(false);
+          setSignInCode(false);
+        }}
+        variant="centered"
+        size="md"
+        className="!max-w-[440px] !border-0"
+        hideClose={signInCode}
+      >
         <InlineSignIn
           ar={ar}
+          onCodeStep={setSignInCode}
           onSignedIn={() => {
             setSignInOpen(false);
             void sendRequest();
