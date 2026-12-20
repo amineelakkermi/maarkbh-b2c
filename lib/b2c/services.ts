@@ -23,6 +23,7 @@ import * as locations from "./locations";
 import * as vehicles from "./vehicles";
 import * as officesApi from "./offices";
 import * as customerRequests from "./requests-api";
+import * as customerPayments from "./payments-api";
 
 /** Vehicle catalogue + search/availability: the listings every screen reads. */
 export const catalogueService = {
@@ -142,6 +143,12 @@ export const customerRequestsService = {
   cancel: customerRequests.cancelCustomerRequest,
   acceptProposal: customerRequests.acceptCustomerProposal,
   declineProposal: customerRequests.declineCustomerProposal,
+} as const;
+
+/** Customer Payments: real backend API (Phase 1 — create + get only). */
+export const customerPaymentsService = {
+  create: customerPayments.createPayment,
+  detail: customerPayments.getPayment,
 } as const;
 
 

@@ -88,6 +88,11 @@ export type {
   CustomerRequestsResponse,
 } from "./requests-api";
 
+export type {
+  CreatePaymentPayload,
+  PaymentDto,
+} from "./payments-api";
+
 export type { ContractRow } from "./contracts";
 
 export type { CustomerSession, PastContract } from "./session";

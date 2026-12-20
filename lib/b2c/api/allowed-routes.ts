@@ -43,6 +43,11 @@ export const B2C_ALLOWED_ROUTES: readonly AllowedB2cRoute[] = [
   { path: /^\/api\/requests\/\d+\/proposal\/accept$/, methods: ["POST"] },
   { path: /^\/api\/requests\/\d+\/proposal\/decline$/, methods: ["POST"] },
 
+  // Payments (Phase 1) — create by booking-request id + read by payment id.
+  // Bearer customer; the dedicated routes also validate ids before forwarding.
+  { path: /^\/api\/b2c\/payments$/, methods: ["POST"] },
+  { path: /^\/api\/b2c\/payments\/\d+$/, methods: ["GET"] },
+
 
   // Locations.
   { path: /^\/api\/locations\/suggest$/, methods: ["POST"] },

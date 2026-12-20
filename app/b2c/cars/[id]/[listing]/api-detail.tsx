@@ -65,6 +65,7 @@ import {
   isVehicleUnavailable,
   type CustomerRequestDetails,
 } from "@/lib/b2c/requests-api";
+import { createPayment } from "@/lib/b2c/payments-api";
 import { useCustomer } from "@/lib/b2c/session";
 import { RequestInFlight } from "@/components/b2c/RequestInFlight";
 import {
@@ -159,6 +160,9 @@ export function ApiVehicleDetail({
   // The latest known state of the created request: the create response first,
   // then every polled GET /api/requests/{id}.
   const [tracked, setTracked] = useState<CustomerRequestDetails | null>(null);
+  // Payment (Phase 2 prep): idle → sending → created/error. The result stays
+  // opaque until the payment response contract is documented.
+  const [payState, setPayState] = useState<"idle" | "sending" | "created" | "error">("idle");
   const [actionBusy, setActionBusy] = useState<"cancel" | "accept" | "decline" | null>(null);
   /** Last `secondsLeft` the backend reported, plus when — the countdown between polls is derived from it (a soft hint, refreshed each poll). */
   const [secondsBase, setSecondsBase] = useState<{ seconds: number | null; at: number }>({ seconds: null, at: 0 });
@@ -581,6 +585,43 @@ export function ApiVehicleDetail({
     }
   }
 
+  /* Payment (Phase 2 prep): the only documented payable state is "Approved"
+   * — a valid request id plus that status, and the create call only ever
+   * fires from the button. The response contract isn't documented yet, so
+   * the result stays opaque: nothing is read from it, no statuses are
+   * invented. */
+  const payable =
+    tracked?.status === "Approved" &&
+    Number.isInteger(tracked?.id) &&
+    (tracked?.id ?? 0) >= 1;
+
+  async function payNow() {
+    const id = tracked?.id;
+    if (!payable || payState === "sending" || payState === "created" || id == null) return;
+    setPayState("sending");
+    setRequestNote(null);
+    try {
+      await createPayment({ bookingRequestId: id });
+      setPayState("created");
+      // Whatever the request reports now (e.g. a new status) shows on the next read.
+      const res = await getCustomerRequest(id).catch(() => null);
+      if (res?.data) {
+        setTracked(res.data);
+        setSecondsBase({ seconds: res.data.secondsLeft ?? null, at: now() });
+      }
+    } catch (err) {
+      setPayState("error");
+      if (isApiHttpError(err) && (err.status === 401 || err.code === "B2C.Unauthorized")) {
+        setSignInOpen(true);
+      } else {
+        setRequestNote({
+          kind: "error",
+          text: T("The payment couldn't be created — try again.", "تعذّر إنشاء الدفع — حاول مجدداً.", ar),
+        });
+      }
+    }
+  }
+
   return (
     <div className="mk-b2b-page mk-glow-page mk-glow-page--header isolate min-h-screen bg-mk-bg">
       <DetailHeader search={trip} />
@@ -754,7 +795,7 @@ export function ApiVehicleDetail({
               </p>
               {sent ? (
                 /* F4 lifecycle view — statuses exactly as the backend returns
-                   them; payment comes in a later phase. */
+                   them; payment creation lands with the payments phases. */
                 <div className="mt-3 rounded-xl border border-mk-border bg-mk-bg-elevated/50 p-4 text-start">
                   {tracked?.id != null && (
                     <p className="mk-caption text-mk-ink-500">
@@ -783,9 +824,29 @@ export function ApiVehicleDetail({
                       </p>
                       <p className="mk-caption mt-1 text-mk-ink-500">
                         {holdMsLeft != null
-                          ? T(`The car is held ~${Math.ceil(holdMsLeft / 60000)} min — payment opens with the next phase.`, `السيارة محجوزة ~${Math.ceil(holdMsLeft / 60000)} دقيقة — يُفتح الدفع في المرحلة التالية.`, ar)
-                          : T("Approved — payment opens with the next phase.", "تمت الموافقة — يُفتح الدفع في المرحلة التالية.", ar)}
+                          ? T(`The car is held ~${Math.ceil(holdMsLeft / 60000)} min — pay now to confirm the booking.`, `السيارة محجوزة ~${Math.ceil(holdMsLeft / 60000)} دقيقة — ادفع الآن لتأكيد الحجز.`, ar)
+                          : T("Approved — pay now to confirm the booking.", "تمت الموافقة — ادفع الآن لتأكيد الحجز.", ar)}
                       </p>
+                      {/* Payment (Phase 2 prep): manual create only, gated on
+                          the documented payable state; no response field is
+                          read until the contract is documented. */}
+                      {payState === "created" ? (
+                        <p className="mk-body-sm mt-3 flex items-center gap-2 font-semibold text-mk-ink-900">
+                          <CheckCircle2 size={16} className="shrink-0 text-mk-success" aria-hidden="true" />
+                          {T("Payment created — details follow once the payment contract lands.", "تم إنشاء الدفع — تظهر التفاصيل عند اكتمال عقد الدفع.", ar)}
+                        </p>
+                      ) : (
+                        <div className="mt-3 flex flex-col items-start gap-2">
+                          <Button size="sm" disabled={!payable || payState === "sending"} onClick={() => void payNow()}>
+                            {payState === "sending" ? T("Creating payment…", "جارٍ إنشاء الدفع…", ar) : T("Pay now", "ادفع الآن", ar)}
+                          </Button>
+                          {payState === "error" && (
+                            <p className="mk-caption text-mk-danger">
+                              {T("The payment couldn't be created — try again.", "تعذّر إنشاء الدفع — حاول مجدداً.", ar)}
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </>
                   ) : terminal ? (
                     <p className="mk-body-sm font-semibold text-mk-danger">

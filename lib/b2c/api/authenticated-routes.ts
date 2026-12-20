@@ -13,6 +13,10 @@ const CUSTOMER_AUTH_PATHS: RegExp[] = [
   /^\/api\/requests\/\d+$/i,
   /^\/api\/requests\/\d+\/cancel$/i,
   /^\/api\/requests\/\d+\/proposal\/(accept|decline)$/i,
+
+  // Payments — Bearer customer.
+  /^\/api\/b2c\/payments$/i,
+  /^\/api\/b2c\/payments\/\d+$/i,
 ];
 
 export const requiresCustomerAuth = (pathname: string): boolean =>
