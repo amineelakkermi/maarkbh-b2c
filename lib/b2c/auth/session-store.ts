@@ -4,12 +4,17 @@
  * header between route handler and backend — never in the browser.
  *
  * The store is in-memory for the single-process dev environment (survives
- * Turbopack HMR via globalThis). `B2cSessionStore` is the interface a Redis
- * adapter will implement later; swap it inside getB2cSessionStore() and no
- * caller changes.
+ * Turbopack HMR via globalThis); per-process memory cannot survive
+ * serverless isolation, so getB2cSessionStore() swaps in the shared
+ * Upstash-REST store (./session-store-upstash.ts) when an endpoint is
+ * configured — no caller changes.
  */
 
 import { parseExpiryMs, type B2CAuthTokensDto } from "./tokens";
+import {
+  resolveSessionStoreEndpoint,
+  UpstashB2cSessionStore,
+} from "./session-store-upstash";
 
 /** The customer auth state kept server-side, keyed by the cookie's session ID. */
 export interface B2cCustomerSession {
@@ -25,7 +30,7 @@ export interface B2cCustomerSession {
   createdAt: number;
 }
 
-/** Storage contract every backend implements (memory today, Redis later). */
+/** Storage contract every backend implements (memory + Upstash REST today). */
 export interface B2cSessionStore {
   /** Stores the session under a new opaque ID and returns it. */
   create(session: B2cCustomerSession): Promise<string>;
@@ -85,10 +90,31 @@ class InMemoryB2cSessionStore implements B2cSessionStore {
 
 const memory = new InMemoryB2cSessionStore();
 
-/** The store in use. Swap the implementation here when Redis lands —
- *  callers always go through this accessor, never the class. */
+let selected: B2cSessionStore | null = null;
+
+/** The store in use — callers always go through this accessor, never a class.
+ *  A configured REST endpoint (see session-store-upstash.ts) selects the
+ *  shared Upstash store so sessions survive across isolated serverless
+ *  instances; with no endpoint configured the in-memory store serves the
+ *  single-process dev environment. Lazily resolved per process — env is
+ *  fixed for the instance's lifetime. */
 export function getB2cSessionStore(): B2cSessionStore {
-  return memory;
+  if (selected) return selected;
+  const endpoint = resolveSessionStoreEndpoint();
+  if (endpoint) {
+    selected = new UpstashB2cSessionStore(endpoint);
+    return selected;
+  }
+  if (process.env.NODE_ENV === "production" || process.env.VERCEL) {
+    console.warn(
+      "[b2c-session] no session-store endpoint configured " +
+        "(KV_REST_API_URL/KV_REST_API_TOKEN or " +
+        "UPSTASH_REDIS_REST_URL/UPSTASH_REDIS_REST_TOKEN) — sessions live in " +
+        "per-process memory and will not survive serverless isolation",
+    );
+  }
+  selected = memory;
+  return selected;
 }
 
 /** Maps a token DTO to a stored session. An expiry that can't be parsed

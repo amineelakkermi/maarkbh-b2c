@@ -67,8 +67,11 @@ are preserved on `ApiHttpError`. Customer auth is cookie-based: the dedicated
 (`lib/b2c/auth/` — session store + opaque `mk_b2c_session` cookie) and the
 forwarder attaches Bearer + transparently refreshes on authenticated routes
 (`authenticated-routes.ts`; `/api/me` today). Tokens never reach the browser;
-a client-supplied `Authorization` is never forwarded. Details:
-`lib/b2c/api/README.md`, tests via `npm run test:api`.
+a client-supplied `Authorization` is never forwarded. The session store is
+per-process memory in dev, and a shared Upstash-REST store in production —
+`getB2cSessionStore()` picks it when `KV_REST_API_*` or
+`UPSTASH_REDIS_REST_*` env pairs exist (serverless instances share nothing
+else). Details: `lib/b2c/api/README.md`, tests via `npm run test:api`.
 
 ## B2B ↔ B2C boundaries
 
