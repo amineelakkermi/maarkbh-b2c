@@ -88,10 +88,10 @@ export function CarCard({
 }: {
   car: B2CCar;
   ar: boolean;
-  saved: boolean;
-  onToggleSaved: () => void;
+  saved?: boolean;
+  onToggleSaved?: () => void;
   /** Car-details page this card opens. */
-  href: string;
+  href?: string;
   /** How many branches (offices) have this car available (omitted on the page that already lists them). */
   branches?: number;
   /** Trip length from the search dates — adds a "total for N days" line. */
@@ -179,14 +179,14 @@ export function CarCard({
     </p>
   );
 
+  const titleText = titleBy === "office" ? T(OFFICES[car.office].en, OFFICES[car.office].ar, ar) : T(car.nameEn, car.nameAr, ar);
+  // The title's click target is stretched over the whole card.
+  const titleLink = "cursor-pointer text-start text-inherit no-underline after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-mk-blue-500";
   const title = (
     <div className="min-w-0">
       <h3 className={`mk-card-title text-mk-ink-900 ${showPlate && !list ? "truncate" : ""}`}>
-        <Link
-          href={href}
-          className="cursor-pointer text-start text-inherit no-underline after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-mk-blue-500"
-        >
-          {titleBy === "office" ? T(OFFICES[car.office].en, OFFICES[car.office].ar, ar) : T(car.nameEn, car.nameAr, ar)}
+        <Link href={href ?? "#"} className={titleLink}>
+          {titleText}
         </Link>
       </h3>
       {/* The office: its name (unless it already titles the card), rating and how far it is — one line under the title. */}
@@ -217,7 +217,7 @@ export function CarCard({
       className={`relative z-10 shrink-0 !h-[18px] !w-[18px] !p-0 after:absolute after:-inset-[3px] after:content-[''] hover:!bg-transparent hover:!scale-110 active:!scale-95 ${saved ? "!text-mk-danger" : ""}`}
       aria-pressed={saved}
       aria-label={saved ? T("Remove from saved", "إزالة من المحفوظات", ar) : T("Save car", "حفظ السيارة", ar)}
-      onClick={() => onToggleSaved()}
+      onClick={() => onToggleSaved?.()}
     >
       {saved && (
         <>
@@ -231,25 +231,22 @@ export function CarCard({
     </IconButton>
   );
 
-  // Background-free cut-outs with the ground shadow baked into the file
-  // (public/assets/cars/*_cutout.webp), sitting directly on the card surface.
-  // The office fleet screens show these same files (CAR_CUTOUTS in lib/data.ts).
-  // pointer-events-none: the transform lifts the picture above the title link's card-wide overlay, so without it a click on the car would miss the link.
-  // The cut-outs carry more empty room (the ground shadow) under the car than above it, so in the grid card the picture sits 8px lower to even out
-  // what the eye sees above and below the car.
-  // unoptimized: served at full source resolution instead of Next's re-compressed resize, so they stay sharp.
+  // The vehicle picture on the card surface, at the designer's sizes: full
+  // column height in the grid card, a wider fixed strip in the list card.
+  // pointer-events-none: the transform lifts the picture above the title
+  // link's card-wide overlay, so a click on the car reaches the link.
+  // Next resizes to the card's width (quality 90) — API photo URLs and the
+  // local cut-outs both take this path.
   const image = (
-    <div className={list ? "flex h-24 items-center justify-center sm:w-40 sm:shrink-0" : "my-2 flex h-32 shrink-0 items-center justify-center"}>
-      {/* The files' ground shadow still has a faint trace (alpha 3-5%) on their last rows, which shows as a hard straight edge under the car: the mask
-          fades the bottom of the picture out, so the shadow ends softly instead of being cut. */}
+    <div className={list ? "flex overflow-hidden h-28 items-center justify-center sm:w-52 sm:shrink-0" : "my-2 flex h-56 shrink-0 items-center overflow-hidden justify-center"}>
       <Image
         src={car.img}
         alt=""
         width={1000}
         height={500}
-        unoptimized
-        className={`pointer-events-none w-full object-contain ${list ? "h-full" : "h-32"}`}
-        style={{ WebkitMaskImage: "linear-gradient(to bottom, #000 85%, transparent)", maskImage: "linear-gradient(to bottom, #000 85%, transparent)" }}
+        quality={90}
+        sizes={list ? "208px" : "(max-width: 640px) 90vw, 420px"}
+        className={`pointer-events-none w-full object-contain overflow-hidden ${list ? "h-full" : "h-96"}`}
       />
     </div>
   );
@@ -323,8 +320,8 @@ export function CarCard({
 
   const Arrow = ar ? ArrowLeft : ArrowRight;
   const bookButton = bookLabel ? (
-    <Link href={href} className="group relative z-10 no-underline">
-      <Button variant="outline" size="sm" tabIndex={-1} className="gap-2 max-sm:!h-8 max-sm:!gap-1 max-sm:!px-3">
+    <Link href={href ?? "#"} className="group relative z-10 no-underline">
+      <Button type="button" variant="outline" size="sm" tabIndex={-1} className="gap-2 max-sm:!h-8 max-sm:!gap-1 max-sm:!px-3">
         {bookLabel}
         <Arrow size={14} className={`shrink-0 transition-transform duration-slow ease-standard ${ar ? "md:group-hover:-translate-x-1 md:group-hover/card:-translate-x-1" : "md:group-hover:translate-x-1 md:group-hover/card:translate-x-1"}`} aria-hidden="true" />
       </Button>

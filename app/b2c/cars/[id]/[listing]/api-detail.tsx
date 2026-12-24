@@ -451,20 +451,22 @@ export function ApiVehicleDetail({
   const officeHref = officePageHref(`${v.tenantId}-${v.branchId}` as OfficeKey, linkTrip);
 
   /** POST /api/requests (Phase F2): both place ids must resolve before the
-   *  call — the contract has no lat/lng fallback, nothing is invented, and the
-   *  pick-up id is never reused for the return. A missing/unresolved id blocks
-   *  with a local validation message instead of sending. */
+   *  call — the contract has no lat/lng fallback and nothing is invented. A
+   *  trip without a separate return city returns at the pick-up place, so its
+   *  id is sent as `returnPlaceId`; a missing/unresolved id still blocks with
+   *  a local validation message instead of sending. */
   async function sendRequest() {
     if (requesting || !vehicle || !pickupAt || !returnAt) return;
     setRequesting(true);
     setRequestNote(null);
     try {
       const pickupPlaceId = await resolvePickupPlaceId(trip);
-      /* BACKEND CLARIFICATION NEEDED — POST /api/requests returnPlaceId:
-       * when the trip has no separate return city there is no documented value
-       * (null? equal to pickupPlaceId?). Until the backend confirms, this case
-       * stays blocked — resolveReturnPlaceId returns null and nothing is sent. */
-      const returnPlaceId = await resolveReturnPlaceId(trip);
+      /* Same-city trip (no separate return city entered): the return place is
+       * the pick-up place — returnPlaceId is required, so the pick-up id is
+       * sent and the backend validates it. */
+      const returnPlaceId = trip.returnCity
+        ? await resolveReturnPlaceId(trip)
+        : pickupPlaceId;
       if (pickupPlaceId == null) {
         setRequestNote({ kind: "blocked", text: T("Pick the pick-up city from the search suggestions first.", "اختر مدينة الاستلام من اقتراحات البحث أولاً.", ar) });
         return;
