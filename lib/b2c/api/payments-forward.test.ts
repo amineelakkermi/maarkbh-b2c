@@ -6,9 +6,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { createPayment, getPayment } from "./payments-forward";
+import { confirmPayment, createPayment, getPayment } from "./payments-forward";
 import { POST as collectionPOST } from "../../../app/api/b2c/payments/route";
 import { GET as detailGET } from "../../../app/api/b2c/payments/[id]/route";
+import { POST as confirmPOST } from "../../../app/api/b2c/payments/[id]/confirm/route";
 import { matchB2cRoute } from "./allowed-routes";
 import {
   getB2cSessionStore,
@@ -95,6 +96,7 @@ const detailCtx = (id: string) => ({ params: Promise.resolve({ id }) });
 test("allowlist permits the documented payments routes", () => {
   assert.equal(matchB2cRoute("/api/b2c/payments", "POST"), null);
   assert.equal(matchB2cRoute("/api/b2c/payments/12", "GET"), null);
+  assert.equal(matchB2cRoute("/api/b2c/payments/12/confirm", "POST"), null);
 });
 
 test("allowlist rejects undocumented payments shapes", () => {
@@ -111,13 +113,22 @@ test("allowlist rejects undocumented payments shapes", () => {
     matchB2cRoute("/api/b2c/payments/12/refund", "POST")?.kind,
     "unknown-path",
   );
+  assert.equal(
+    matchB2cRoute("/api/b2c/payments/12/confirm", "GET")?.kind,
+    "method-not-allowed",
+  );
+  assert.equal(
+    matchB2cRoute("/api/b2c/payments/abc/confirm", "POST")?.kind,
+    "unknown-path",
+  );
 });
 
 // --- route wiring -------------------------------------------------------------
 
 test("the route handlers wire to the BFF logic", async () => {
-  // GET is the lib function itself; POST is a thin delegate — exercised here.
+  // GET + confirm POST are the lib function itself; POST is a thin delegate.
   assert.equal(detailGET, getPayment);
+  assert.equal(confirmPOST, confirmPayment);
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (() =>
     Promise.resolve(Response.json({ data: null }))) as typeof fetch;
@@ -230,6 +241,56 @@ test("non-integer payment ids are rejected before forwarding", async () => {
     );
   }
   assert.equal(calls.length, 0);
+});
+
+// --- POST /api/b2c/payments/{id}/confirm ----------------------------------------
+
+test("a valid confirm id is forwarded — POST, no body", async () => {
+  const { fetchImpl, calls } = stubFetch(() =>
+    Response.json({ data: { id: 12, status: "paid" } }),
+  );
+  const res = await confirmPayment(
+    new Request(`${ORIGIN}/api/b2c/payments/12/confirm`, { method: "POST" }),
+    detailCtx("12"),
+    fetchImpl,
+  );
+  assert.equal(res.status, 200);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, `${BACKEND}/api/b2c/payments/12/confirm`);
+  assert.equal(calls[0].body, "");
+});
+
+test("non-integer confirm ids are rejected before forwarding", async () => {
+  const { fetchImpl, calls } = stubFetch();
+  for (const id of ["abc", "0", "-3", "1.5"]) {
+    const res = await confirmPayment(
+      new Request(`${ORIGIN}/api/b2c/payments/${id}/confirm`, { method: "POST" }),
+      detailCtx(id),
+      fetchImpl,
+    );
+    assert.equal(res.status, 400, id);
+    assert.equal(
+      ((await res.json()) as { code?: string }).code,
+      "B2C.Payments.InvalidPaymentId",
+      id,
+    );
+  }
+  assert.equal(calls.length, 0);
+});
+
+test("confirm attaches Bearer from the live customer session", async () => {
+  const sessionId = await store.create(makeSession());
+  const { fetchImpl, calls } = stubFetch();
+  const res = await confirmPayment(
+    new Request(`${ORIGIN}/api/b2c/payments/7/confirm`, {
+      method: "POST",
+      headers: { cookie: `${B2C_SESSION_COOKIE}=${sessionId}` },
+    }),
+    detailCtx("7"),
+    fetchImpl,
+  );
+  assert.equal(res.status, 200);
+  assert.equal(calls[0].headers.get("authorization"), "Bearer at-1");
 });
 
 // --- Bearer wiring --------------------------------------------------------------

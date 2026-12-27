@@ -5,7 +5,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { createPayment, getPayment } from "./payments-api";
+import {
+  confirmPayment,
+  createPayment,
+  getPayment,
+  paymentCheckoutUrl,
+  paymentIsPaid,
+} from "./payments-api";
 
 const envelope = (data: unknown) =>
   new Response(JSON.stringify({ data, message: "ok" }), {
@@ -60,6 +66,20 @@ test("getPayment reads /api/b2c/payments/{id}", async () => {
   }
 });
 
+test("confirmPayment posts (no body) to /api/b2c/payments/{id}/confirm", async () => {
+  const { calls } = stubFetch(envelope({ id: 12, status: "paid" }));
+  try {
+    const res = await confirmPayment(12);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, "/api/b2c/payments/12/confirm");
+    assert.equal(calls[0].method, "POST");
+    assert.equal(calls[0].body, "");
+    assert.equal(res.data?.status, "paid");
+  } finally {
+    restore();
+  }
+});
+
 test("client-side validation rejects invalid ids before any fetch", async () => {
   const { calls } = stubFetch(envelope({}));
   try {
@@ -69,8 +89,36 @@ test("client-side validation rejects invalid ids before any fetch", async () => 
     await assert.rejects(() => getPayment(0), TypeError);
     await assert.rejects(() => getPayment(-1), TypeError);
     await assert.rejects(() => getPayment(2.5), TypeError);
+    await assert.rejects(() => confirmPayment(0), TypeError);
+    await assert.rejects(() => confirmPayment("4" as unknown as number), TypeError);
     assert.equal(calls.length, 0);
   } finally {
     restore();
   }
+});
+
+test("paymentCheckoutUrl accepts only a present https URL", () => {
+  assert.equal(
+    paymentCheckoutUrl({ checkoutUrl: "https://checkout.moyasar.com/inv_1" }),
+    "https://checkout.moyasar.com/inv_1",
+  );
+  assert.equal(paymentCheckoutUrl({ checkoutUrl: "http://insecure.example/x" }), null);
+  assert.equal(paymentCheckoutUrl({ checkoutUrl: "not a url" }), null);
+  assert.equal(paymentCheckoutUrl({}), null);
+  assert.equal(paymentCheckoutUrl(null), null);
+  assert.equal(
+    paymentCheckoutUrl({ checkoutUrl: 42 as unknown as string }),
+    null,
+  );
+});
+
+test("paymentIsPaid trusts only the documented positive signals", () => {
+  assert.equal(paymentIsPaid({ paid: true }), true);
+  assert.equal(paymentIsPaid({ status: "paid" }), true);
+  assert.equal(paymentIsPaid({ invoiceStatus: "paid" }), true);
+  assert.equal(paymentIsPaid({ status: "initiated" }), false);
+  assert.equal(paymentIsPaid({ paid: false }), false);
+  assert.equal(paymentIsPaid({ status: "failed" }), false);
+  assert.equal(paymentIsPaid({ id: 12 }), false);
+  assert.equal(paymentIsPaid(null), false);
 });

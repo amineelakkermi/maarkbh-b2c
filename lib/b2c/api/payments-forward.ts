@@ -60,6 +60,24 @@ export async function createPayment(
   return forwardB2cRequest(clean, undefined, fetchImpl);
 }
 
+/** POST /api/b2c/payments/{id}/confirm — the route param must be a positive
+ *  integer; the call carries no body (the backend re-reads the invoice). */
+export async function confirmPayment(
+  request: Request,
+  ctx: { params: Promise<{ id: string }> },
+  fetchImpl?: typeof fetch,
+): Promise<Response> {
+  const { id } = await ctx.params;
+  if (!/^\d+$/.test(id) || Number(id) < 1) {
+    return jsonError(
+      "Payment id must be a positive integer",
+      "B2C.Payments.InvalidPaymentId",
+      400,
+    );
+  }
+  return forwardB2cRequest(request, undefined, fetchImpl);
+}
+
 /** GET /api/b2c/payments/{id} — the route param must be a positive integer
  *  before the request is forwarded. */
 export async function getPayment(

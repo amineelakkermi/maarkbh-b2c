@@ -43,10 +43,17 @@ export const B2C_ALLOWED_ROUTES: readonly AllowedB2cRoute[] = [
   { path: /^\/api\/requests\/\d+\/proposal\/accept$/, methods: ["POST"] },
   { path: /^\/api\/requests\/\d+\/proposal\/decline$/, methods: ["POST"] },
 
-  // Payments (Phase 1) — create by booking-request id + read by payment id.
-  // Bearer customer; the dedicated routes also validate ids before forwarding.
+  // Customer Contracts — Bearer customer; the detail key is a booking-request
+  // id (int64), not a contract id.
+  { path: /^\/api\/contracts$/, methods: ["GET"] },
+  { path: /^\/api\/contracts\/\d+$/, methods: ["GET"] },
+
+  // Payments — create by booking-request id, read by payment id, confirm
+  // after the Moyasar return. Bearer customer; the dedicated routes also
+  // validate ids before forwarding.
   { path: /^\/api\/b2c\/payments$/, methods: ["POST"] },
   { path: /^\/api\/b2c\/payments\/\d+$/, methods: ["GET"] },
+  { path: /^\/api\/b2c\/payments\/\d+\/confirm$/, methods: ["POST"] },
 
 
   // Locations.

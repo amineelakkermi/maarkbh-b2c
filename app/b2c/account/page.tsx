@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -11,25 +11,19 @@ import {
   Heart,
   CarFront,
   Wallet,
-  Eye,
   Check,
-  CalendarPlus,
   CheckCircle2,
   Pencil,
   UserRound,
-  UserRoundCheck,
   X as XIcon,
-  XCircle,
-  Star,
   Search,
-  Trash2,
   Loader2,
   CloudOff,
   RefreshCw,
 } from "lucide-react";
 import { useAdmin } from "@/contexts/AdminContext";
 import { CustomerAvatar } from "@/components/b2c/CustomerAvatar";
-import { ActionMenu, AlertBanner, Badge, Button, DatePicker, InfoCell, Input, Modal, ModalFooter, Pagination, type ActionMenuItem } from "@/components/ui";
+import { AlertBanner, Badge, Button, DatePicker, InfoCell, Input, Modal, ModalFooter, Pagination } from "@/components/ui";
 import { CustomerDataFields } from "@/components/b2c/CustomerDataFields";
 import { Footer } from "@/components/b2c/Footer";
 import { LandingHeader } from "@/components/b2c/LandingHeader";
@@ -59,7 +53,11 @@ import {
   getCustomerRequests,
   type CustomerRequestSummary,
 } from "@/lib/b2c/requests-api";
-import { CARS, OFFICES, branchHref, carHref, findGroup, modelKey, useCatalogue, countBranches } from "@/lib/b2c/data";
+import {
+  getCustomerContracts,
+  type CustomerContractSummary,
+} from "@/lib/b2c/contracts-api";
+import { CARS, branchHref, carHref, findGroup, modelKey, useCatalogue, countBranches } from "@/lib/b2c/data";
 import { CarCard } from "@/components/b2c/CarCard";
 import { apiFavoriteKey, parseApiFavoriteKey, toggleFavorite, toggleModelFavorite, useFavorites } from "@/lib/b2c/favorites";
 import { getVehicle, type VehicleDetail } from "@/lib/b2c/vehicles";
@@ -72,9 +70,8 @@ import {
 } from "@/lib/b2c/auth-client";
 import { isApiAbortError, isApiHttpError } from "@/lib/b2c/api";
 import { DEMO_MOBILE, customerName, officialName, useCustomer } from "@/lib/b2c/session";
-import { CONTRACT_BADGE, contractListing, contractSnapshotFor, useContracts, type ContractRow } from "@/lib/b2c/contracts";
+import { contractSnapshotFor, useContracts, type ContractRow } from "@/lib/b2c/contracts";
 import { BOOKINGS, CLIENTS } from "@/lib/data";
-import { driverTypeLabel } from "@/lib/b2c/chauffeur-trip";
 
 const T = (en: string, ar: string, isAr: boolean) => (isAr ? ar : en);
 
@@ -111,16 +108,17 @@ const API_REQUEST_STATUS: Record<
   Expired: { variant: "danger", en: "Expired", ar: "انتهت المهلة" },
 };
 
-/* The request summary's display fields are not fully pinned down yet, so the
- * row reads the documented ids plus a short list of likely names. */
-const reqStr = (r: CustomerRequestSummary, ...keys: string[]) => {
+/* The request/contract summary's display fields are not fully pinned down
+ * yet, so the row reads the documented ids plus a short list of likely
+ * names — an absent field just doesn't render. */
+const reqStr = (r: Record<string, unknown>, ...keys: string[]) => {
   for (const k of keys) {
     const v = r[k];
     if (typeof v === "string" && v) return v;
   }
   return undefined;
 };
-const reqNum = (r: CustomerRequestSummary, ...keys: string[]) => {
+const reqNum = (r: Record<string, unknown>, ...keys: string[]) => {
   for (const k of keys) {
     const v = r[k];
     if (typeof v === "number" && Number.isFinite(v)) return v;
@@ -167,6 +165,28 @@ function AccountContent() {
     return () => ctrl.abort();
   }, [authChecked, customer?.backend, reqTick]);
   const shownRequests = apiRequests.slice(0, REQUESTS_SHOWN);
+  /* The Contracts tab lists the real customer contracts (GET /api/contracts,
+   * Bearer) — the same working-list pattern as Requests. */
+  const [apiContracts, setApiContracts] = useState<CustomerContractSummary[]>([]);
+  const [apiContractsState, setApiContractsState] = useState<
+    "idle" | "loading" | "error" | "ready"
+  >("idle");
+  const [ctTick, setCtTick] = useState(0);
+  useEffect(() => {
+    if (!authChecked || !customer?.backend) return;
+    const ctrl = new AbortController();
+    getCustomerContracts({ pageSize: 50 }, { signal: ctrl.signal })
+      .then((res) => {
+        if (ctrl.signal.aborted) return;
+        setApiContracts(res.data?.items ?? []);
+        setApiContractsState("ready");
+      })
+      .catch((err) => {
+        if (ctrl.signal.aborted || isApiAbortError(err)) return;
+        setApiContractsState("error");
+      });
+    return () => ctrl.abort();
+  }, [authChecked, customer?.backend, ctTick]);
   useCatalogue(); // favourites resolve against the live catalogue
   const favoriteKeys = useFavorites();
   // One entry per model, however it was saved (the model itself, or one of its branches).
@@ -251,7 +271,11 @@ function AccountContent() {
   const contracts = useContracts();
   const debts = sysClient?.debts ?? [];
   const deleteBlockers = useDeleteBlockers(debts.filter((d) => d.status !== "paid").length);
-  const openContracts = contracts.filter((h) => h.status === "active").length;
+  /* The "active" badge counts only what the backend literally calls
+   * "Active" — the contract status vocabulary isn't documented yet. */
+  const openContracts = apiContracts.filter(
+    (c) => reqStr(c, "status") === "Active",
+  ).length;
 
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -486,7 +510,7 @@ function AccountContent() {
 
   const sectionTabs = (
     [
-      { key: "contracts", icon: FileText, label: T("Contracts", "العقود", ar), count: contracts.length },
+      { key: "contracts", icon: FileText, label: T("Contracts", "العقود", ar), count: apiContracts.length },
       { key: "requests", icon: ClipboardList, label: T("Requests", "الطلبات", ar), count: apiRequests.length },
       { key: "debts", icon: Wallet, label: T("Debts", "المديونيات", ar), count: debts.length },
       { key: "favorites", icon: Heart, label: T("Favorites", "المفضلة", ar), count: favorites.length },
@@ -929,7 +953,7 @@ function AccountContent() {
 
             {/* Contracts */}
             {tab === "contracts" && (
-              <div className={`mk-surface mk-card mk-card--frosted flex w-full min-w-0 flex-col rounded-lg p-4 lg:justify-self-stretch ${contracts.length === 0 ? "lg:self-start" : ""}`}>
+              <div className={`mk-surface mk-card mk-card--frosted flex w-full min-w-0 flex-col rounded-lg p-4 lg:justify-self-stretch ${apiContracts.length === 0 ? "lg:self-start" : ""}`}>
                 <div className="mb-4 flex min-h-8 px-2 items-center justify-between gap-3">
                   <div className="mk-card-title text-mk-ink-900">
                     {T("Contracts", "العقود", ar)}
@@ -947,18 +971,52 @@ function AccountContent() {
                         )}
                       </Badge>
                     )}
-                    {contracts.length > 0 && (
+                    {apiContracts.length > 0 && (
                       <span className="mk-caption font-normal text-mk-ink-400">
                         {T(
-                          `${contracts.length} on file`,
-                          `${contracts.length} سجل`,
+                          `${apiContracts.length} on file`,
+                          `${apiContracts.length} سجل`,
                           ar,
                         )}
                       </span>
                     )}
                   </div>
                 </div>
-                {contracts.length === 0 ? (
+                {/* "idle" (a backend session whose first fetch hasn't resolved
+                 *  yet) and "loading" (a retry in flight) both show the spinner. */}
+                {apiContractsState !== "ready" && apiContractsState !== "error" && customer?.backend ? (
+                  <div className="flex items-center justify-center gap-2 px-4 py-10 text-mk-ink-500">
+                    <Loader2 size={18} className="animate-spin text-mk-blue-600" aria-hidden="true" />
+                    <span className="mk-body-sm">{T("Loading your contracts…", "جارٍ تحميل عقودك…", ar)}</span>
+                  </div>
+                ) : apiContractsState === "error" ? (
+                  <div className="flex flex-col items-center gap-4 px-4 pb-6 pt-3 text-center">
+                    <div className="flex size-16 items-center justify-center rounded-full bg-mk-danger-50 text-mk-danger">
+                      <CloudOff size={28} strokeWidth={1.75} />
+                    </div>
+                    <div className="flex max-w-sm flex-col gap-2">
+                      <div className="mk-card-title text-mk-ink-900">
+                        {T("Couldn't load your contracts", "تعذّر تحميل عقودك", ar)}
+                      </div>
+                      <p className="mk-body-sm text-mk-ink-500">
+                        {T(
+                          "The server didn't answer — check your connection and try again.",
+                          "لم يستجب الخادم — تحقق من اتصالك وحاول مجدداً.",
+                          ar,
+                        )}
+                      </p>
+                    </div>
+                    <Button
+                      onClick={() => {
+                        setApiContractsState("loading");
+                        setCtTick((t) => t + 1);
+                      }}
+                    >
+                      <RefreshCw size={15} aria-hidden="true" />
+                      {T("Try again", "حاول مجدداً", ar)}
+                    </Button>
+                  </div>
+                ) : apiContracts.length === 0 ? (
                   <div className="flex flex-col items-center gap-4 px-4 pb-6 pt-3 text-center">
                     <div className="flex size-16 items-center justify-center rounded-full bg-mk-blue-50 text-mk-blue-600 [[data-theme=dark]_&]:bg-mk-blue-500/15">
                       <FileText size={28} strokeWidth={1.75} />
@@ -982,120 +1040,72 @@ function AccountContent() {
                 ) : (
                   <div className="flex flex-col">
                   <ul className="-mt-2 flex flex-col">
-                    {contracts.slice((Math.min(contractsPage, Math.max(1, Math.ceil(contracts.length / contractsPageSize))) - 1) * contractsPageSize, Math.min(contractsPage, Math.max(1, Math.ceil(contracts.length / contractsPageSize))) * contractsPageSize).map((h) => {
-                      const req = h.ref ? requests.find((q) => q.ref === h.ref) : undefined;
-                      const items: ActionMenuItem[] = [];
-                      // Every contract has the item.
-                      items.push({
-                        key: "preview",
-                        label: T("Contract preview", "معاينة العقد", ar),
-                        icon: <Eye size={14} />,
-                        onClick: () => setPreviewId(h.id),
-                      });
-                      if (h.status === "active" && h.ref && !(req?.extensions ?? []).some((x) => x.status === "pending"))
-                        items.push({
-                          key: "extend",
-                          label: T("Extend rental", "تمديد التأجير", ar),
-                          icon: <CalendarPlus size={14} />,
-                          onClick: () => {
-                            setExtendingRef(h.ref!);
-                            setExtendTo("");
-                          },
-                        });
-                      if (h.status === "completed")
-                        items.push({
-                          key: "review",
-                          label: myReviews.some((x) => x.contractId === h.id) ? T("Edit your review", "تعديل التقييم", ar) : T("Write a review", "اكتب رأيك", ar),
-                          icon: <Star size={14} />,
-                          onClick: () => setReviewing(h),
-                        });
-                      if (h.status === "completed" && myReviews.some((x) => x.contractId === h.id))
-                        items.push({
-                          key: "delete-review",
-                          label: T("Delete review", "حذف التقييم", ar),
-                          icon: <Trash2 size={14} />,
-                          tone: "danger",
-                          onClick: () => setDeletingReview(h),
-                        });
-                      // A paid contract can be cancelled (always the last item): before the handover everything is refunded, after it the unused days.
-                      if ((h.status === "pending" || h.status === "active") && h.ref)
-                        items.push({
-                          key: "cancel-contract",
-                          label: T("Cancel contract", "إلغاء العقد", ar),
-                          icon: <XCircle size={14} />,
-                          tone: "danger",
-                          onClick: () => setCancelling(h),
-                        });
-                      // What the row says about itself (not an action): late fee, refund, extension state, reviewed.
-                      const exts = req?.extensions ?? [];
-                      const pendingExt = exts.find((x) => x.status === "pending");
-                      const lastExt = exts[exts.length - 1];
-                      const notes: ReactNode[] = [];
-                      if (h.status === "completed" && (req?.settlement?.lateFee ?? 0) > 0)
-                        notes.push(<span key="fee" className="mk-caption text-mk-warning">{T(`Late-return fee ${req!.settlement!.lateFee.toLocaleString("en-US")} SAR`, `رسم تأخير ${req!.settlement!.lateFee.toLocaleString("en-US")} ريال`, ar)}</span>);
-                      if ((h.status === "active" || h.status === "cancelled" || h.status === "completed") && req?.refund)
-                        notes.push(<span key="refund" className="mk-caption font-medium text-mk-success-700">{T(`${req.refund.amount.toLocaleString("en-US")} SAR will be refunded`, `سيُردّ لك ${req.refund.amount.toLocaleString("en-US")} ريال`, ar)}</span>);
-                      if (pendingExt)
-                        notes.push(<span key="pext" className="mk-caption text-mk-warning">{T(`Extension to ${pendingExt.newTo} is under review`, `طلب التمديد إلى ${pendingExt.newTo} قيد المراجعة`, ar)}</span>);
-                      else if (h.status === "active" && lastExt?.status === "approved")
-                        notes.push(<span key="aext" className="mk-caption text-mk-success">{T(`Extended to ${lastExt.newTo}`, `تم التمديد إلى ${lastExt.newTo}`, ar)}</span>);
-                      else if (h.status === "active" && lastExt?.status === "declined")
-                        notes.push(<span key="dext" className="mk-caption text-mk-danger">{T("The last extension request wasn't available", "آخر طلب تمديد لم يكن متاحاً", ar)}{lastExt.reason ? ` · ${lastExt.reason}` : ""}</span>);
-                      // A rental the customer has reviewed shows its rating with their comment.
-                      const myReview = h.status === "completed" ? myReviews.find((x) => x.contractId === h.id) : undefined;
-                      if (myReview)
-                        notes.push(
-                          <span key="rev" className="mk-caption flex flex-col gap-1 text-mk-ink-600">
-                            <span className="inline-flex items-center gap-1">
-                              <Star size={12} fill="currentColor" className="text-mk-warning" aria-hidden="true" />
-                              <span>{myReview.rating}/5</span>
-                            </span>
-                            {myReview.text && <span className="line-clamp-2 text-mk-ink-500">{myReview.text}</span>}
-                          </span>,
-                        );
-
+                    {apiContracts.slice((Math.min(contractsPage, Math.max(1, Math.ceil(apiContracts.length / contractsPageSize))) - 1) * contractsPageSize, Math.min(contractsPage, Math.max(1, Math.ceil(apiContracts.length / contractsPageSize))) * contractsPageSize).map((c, i) => {
+                      /* The contract summary's schema isn't published yet —
+                       * the row shows the documented bookingRequestId plus
+                       * whatever display fields the backend actually sends;
+                       * nothing else is rendered or invented. */
+                      const bookingRequestId = reqNum(c, "bookingRequestId");
+                      const status = reqStr(c, "status");
+                      const badge =
+                        (status ? API_REQUEST_STATUS[status] : undefined) ?? {
+                          variant: "neutral" as const,
+                          en: status || "—",
+                          ar: status || "—",
+                        };
+                      const titleEn = reqStr(c, "vehicleNameEn", "vehicleTitleEn", "vehicleTitle", "carNameEn", "title", "nameEn");
+                      const titleAr = reqStr(c, "vehicleNameAr", "vehicleTitleAr", "titleAr", "carNameAr", "nameAr");
+                      const officeEn = reqStr(c, "officeNameEn", "branchNameEn", "officeName", "branchName");
+                      const officeAr = reqStr(c, "officeNameAr", "branchNameAr");
+                      const pickupAt = reqStr(c, "pickupAt", "pickupDate", "pickupOn", "startDate", "from");
+                      const returnAt = reqStr(c, "returnAt", "returnDate", "returnOn", "endDate", "to");
+                      const total = reqNum(c, "totalAmount", "total", "amount");
+                      const ref = reqStr(c, "contractNumber", "reference", "referenceNumber", "contractRef") ?? (bookingRequestId != null ? `#${bookingRequestId}` : undefined);
                       return (
-                        // Like the other tabs: one card with its title row, then the list. The whole row opens the contract's page (the title link is stretched over it); the actions menu sits above that link.
                         <AccountRow
-                          key={h.id}
-                          img={contractListing(h)?.img}
-                          title={h.car}
-                          href={`/b2c/contracts/${encodeURIComponent(h.id)}`}
-                          // The list keeps what tells one rental from another; its number, rate, length and trip are on its page.
-                          meta={h.office ? <span>{T(OFFICES[h.office].en, OFFICES[h.office].ar, ar)}</span> : undefined}
+                          key={bookingRequestId ?? c.id ?? i}
+                          title={
+                            titleEn || titleAr
+                              ? T(titleEn ?? titleAr!, titleAr ?? titleEn!, ar)
+                              : T(ref ? `Contract ${ref}` : "Contract", ref ? `العقد ${ref}` : "العقد", ar)
+                          }
+                          href={bookingRequestId != null ? `/b2c/contracts/${bookingRequestId}` : undefined}
+                          meta={
+                            <span className="flex flex-col gap-0.5">
+                              {ref && (
+                                <bdi dir="ltr" className="font-mono text-mk-blue-600">{ref}</bdi>
+                              )}
+                              {officeEn || officeAr ? (
+                                <span className="mk-caption text-mk-ink-500">
+                                  {T(officeEn ?? officeAr!, officeAr ?? officeEn!, ar)}
+                                </span>
+                              ) : null}
+                            </span>
+                          }
                           trip={
-                            h.from && h.to ? (
-                              <bdi dir="ltr" className="whitespace-nowrap">{req?.details?.driver ? h.from : `${h.from} → ${h.to}`}</bdi>
+                            pickupAt || returnAt ? (
+                              <bdi dir="ltr" className="whitespace-nowrap">
+                                {pickupAt?.slice(0, 10) ?? "?"} → {returnAt?.slice(0, 10) ?? "?"}
+                              </bdi>
                             ) : undefined
                           }
-                          price={<div className="mk-label text-mk-ink-900">{h.total.toLocaleString("en-US")} {T("SAR", "ريال", ar)}</div>}
-                          status={
-                            /* A reviewed rental shows its rating and comment instead of the "completed" badge. */
-                            !myReview || req?.details?.driver ? (
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                {!myReview && (
-                                  <Badge variant={CONTRACT_BADGE[h.status].variant}>
-                                    {T(CONTRACT_BADGE[h.status].en, CONTRACT_BADGE[h.status].ar, ar)}
-                                  </Badge>
-                                )}
-                                {req?.details?.driver && (
-                                  <Badge variant="info" size="sm">
-                                    <UserRoundCheck size={12} aria-hidden="true" />
-                                    {driverTypeLabel(req.details.driver.trip, ar)}
-                                  </Badge>
-                                )}
+                          price={
+                            total != null ? (
+                              <div className="mk-label text-mk-ink-900">
+                                {total.toLocaleString("en-US")} {T("SAR", "ريال", ar)}
                               </div>
-                            ) : undefined
+                            ) : (
+                              <div className="mk-caption text-mk-ink-400">—</div>
+                            )
                           }
-                          notes={notes.length > 0 ? <>{notes}</> : undefined}
-                          actions={items.length > 0 ? <ActionMenu label={T("Actions", "إجراءات", ar)} items={items} /> : undefined}
+                          status={<Badge variant={badge.variant}>{T(badge.en, badge.ar, ar)}</Badge>}
                         />
                       );
                     })}
                   </ul>
                   <Pagination
                     className="mt-2 border-t border-mk-ink-100 !px-2 pb-0"
-                    total={contracts.length}
+                    total={apiContracts.length}
                     page={contractsPage}
                     pageSize={contractsPageSize}
                     onPage={setContractsPage}

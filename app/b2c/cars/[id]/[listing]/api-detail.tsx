@@ -65,7 +65,12 @@ import {
   isVehicleUnavailable,
   type CustomerRequestDetails,
 } from "@/lib/b2c/requests-api";
-import { createPayment } from "@/lib/b2c/payments-api";
+import {
+  createPayment,
+  paymentCheckoutUrl,
+  PENDING_PAYMENT_KEY,
+  type PendingPayment,
+} from "@/lib/b2c/payments-api";
 import { useCustomer } from "@/lib/b2c/session";
 import { RequestInFlight } from "@/components/b2c/RequestInFlight";
 import {
@@ -160,9 +165,9 @@ export function ApiVehicleDetail({
   // The latest known state of the created request: the create response first,
   // then every polled GET /api/requests/{id}.
   const [tracked, setTracked] = useState<CustomerRequestDetails | null>(null);
-  // Payment (Phase 2 prep): idle → sending → created/error. The result stays
-  // opaque until the payment response contract is documented.
-  const [payState, setPayState] = useState<"idle" | "sending" | "created" | "error">("idle");
+  // Payment: idle → sending → redirecting (browser leaves for Moyasar) or
+  // error. One in-flight create at a time — no automatic retry.
+  const [payState, setPayState] = useState<"idle" | "sending" | "redirecting" | "error">("idle");
   const [actionBusy, setActionBusy] = useState<"cancel" | "accept" | "decline" | null>(null);
   /** Last `secondsLeft` the backend reported, plus when — the countdown between polls is derived from it (a soft hint, refreshed each poll). */
   const [secondsBase, setSecondsBase] = useState<{ seconds: number | null; at: number }>({ seconds: null, at: 0 });
@@ -587,11 +592,11 @@ export function ApiVehicleDetail({
     }
   }
 
-  /* Payment (Phase 2 prep): the only documented payable state is "Approved"
-   * — a valid request id plus that status, and the create call only ever
-   * fires from the button. The response contract isn't documented yet, so
-   * the result stays opaque: nothing is read from it, no statuses are
-   * invented. */
+  /* Payment (Phase 3): the only documented payable state is "Approved" — a
+   * valid request id plus that status, and the create call only ever fires
+   * from the button. The start-payment response must carry our payment id
+   * and a valid https checkoutUrl; both are validated before the browser is
+   * sent to the hosted Moyasar page. */
   const payable =
     tracked?.status === "Approved" &&
     Number.isInteger(tracked?.id) &&
@@ -599,18 +604,28 @@ export function ApiVehicleDetail({
 
   async function payNow() {
     const id = tracked?.id;
-    if (!payable || payState === "sending" || payState === "created" || id == null) return;
+    if (!payable || payState === "sending" || payState === "redirecting" || id == null) return;
     setPayState("sending");
     setRequestNote(null);
     try {
-      await createPayment({ bookingRequestId: id });
-      setPayState("created");
-      // Whatever the request reports now (e.g. a new status) shows on the next read.
-      const res = await getCustomerRequest(id).catch(() => null);
-      if (res?.data) {
-        setTracked(res.data);
-        setSecondsBase({ seconds: res.data.secondsLeft ?? null, at: now() });
+      const res = await createPayment({ bookingRequestId: id });
+      const paymentId = res.data?.id;
+      const checkoutUrl = paymentCheckoutUrl(res.data);
+      if (typeof paymentId !== "number" || !Number.isInteger(paymentId) || paymentId < 1 || !checkoutUrl) {
+        setPayState("error");
+        setRequestNote({
+          kind: "error",
+          text: T("The payment didn't return a checkout link — try again.", "لم يُرجع الدفع رابط إتمام — حاول مجدداً.", ar),
+        });
+        return;
       }
+      /* The Moyasar redirect doesn't carry our internal ids — the return page
+       * reads them back from sessionStorage. Leaving for checkout decides
+       * nothing: the backend confirm call after the return does. */
+      const pending: PendingPayment = { paymentId, bookingRequestId: id, returnTo: window.location.href };
+      sessionStorage.setItem(PENDING_PAYMENT_KEY, JSON.stringify(pending));
+      setPayState("redirecting");
+      window.location.assign(checkoutUrl);
     } catch (err) {
       setPayState("error");
       if (isApiHttpError(err) && (err.status === 401 || err.code === "B2C.Unauthorized")) {
@@ -829,13 +844,13 @@ export function ApiVehicleDetail({
                           ? T(`The car is held ~${Math.ceil(holdMsLeft / 60000)} min — pay now to confirm the booking.`, `السيارة محجوزة ~${Math.ceil(holdMsLeft / 60000)} دقيقة — ادفع الآن لتأكيد الحجز.`, ar)
                           : T("Approved — pay now to confirm the booking.", "تمت الموافقة — ادفع الآن لتأكيد الحجز.", ar)}
                       </p>
-                      {/* Payment (Phase 2 prep): manual create only, gated on
-                          the documented payable state; no response field is
-                          read until the contract is documented. */}
-                      {payState === "created" ? (
+                      {/* Payment: manual create only, gated on the documented
+                          payable state; the browser then leaves for the
+                          hosted checkout. */}
+                      {payState === "redirecting" ? (
                         <p className="mk-body-sm mt-3 flex items-center gap-2 font-semibold text-mk-ink-900">
-                          <CheckCircle2 size={16} className="shrink-0 text-mk-success" aria-hidden="true" />
-                          {T("Payment created — details follow once the payment contract lands.", "تم إنشاء الدفع — تظهر التفاصيل عند اكتمال عقد الدفع.", ar)}
+                          <LoaderCircle size={16} className="shrink-0 animate-spin text-mk-blue-600" aria-hidden="true" />
+                          {T("Redirecting to secure payment…", "جارٍ التحويل إلى الدفع الآمن…", ar)}
                         </p>
                       ) : (
                         <div className="mt-3 flex flex-col items-start gap-2">

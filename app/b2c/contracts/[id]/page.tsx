@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { CalendarDays, Car, Check, Clock, Eye, FileText, MessageSquareText, Pencil, Star, Trash2, UserRoundCheck, Wallet } from "lucide-react";
+import { AlertTriangle, CalendarDays, Car, Check, Clock, Eye, FileText, LoaderCircle, MessageSquareText, Pencil, Star, Trash2, UserRoundCheck, Wallet } from "lucide-react";
 import { useAdmin } from "@/contexts/AdminContext";
 import { Badge, Button, Card, CardIcon, EmptyState, IconButton, Modal } from "@/components/ui";
 import { BackButton } from "@/components/b2c/BackNav";
@@ -24,8 +24,222 @@ import { useMyReviews } from "@/lib/b2c/reviews";
 import { CancelContractDialog } from "@/components/b2c/CancelContractDialog";
 import { DeleteReviewDialog, ReviewModal } from "@/components/b2c/ReviewModal";
 import { TAJEER_LOOKUPS } from "@/lib/tajeer";
+import { getCustomerContract, type CustomerContractDetails } from "@/lib/b2c/contracts-api";
+import { isApiAbortError, isApiHttpError } from "@/lib/b2c/api";
 
 const T = (en: string, ar: string, isAr: boolean) => (isAr ? ar : en);
+
+/* The contract detail's schema isn't published — the view reads the
+ * documented bookingRequestId plus a short list of likely field names;
+ * whatever the backend doesn't send simply doesn't render. */
+const cStr = (c: CustomerContractDetails | null, ...keys: string[]) => {
+  if (!c) return undefined;
+  for (const k of keys) {
+    const v = c[k];
+    if (typeof v === "string" && v) return v;
+  }
+  return undefined;
+};
+const cNum = (c: CustomerContractDetails | null, ...keys: string[]) => {
+  if (!c) return undefined;
+  for (const k of keys) {
+    const v = c[k];
+    if (typeof v === "number" && Number.isFinite(v)) return v;
+  }
+  return undefined;
+};
+
+/* Status words seen on the sibling lifecycle DTOs; anything else is shown
+ * verbatim on a neutral badge. */
+const API_CONTRACT_BADGE: Record<string, { variant: "success" | "warning" | "neutral" | "danger" | "info"; en: string; ar: string }> = {
+  Active: { variant: "info", en: "Active", ar: "نشط" },
+  Completed: { variant: "success", en: "Completed", ar: "مكتمل" },
+  Cancelled: { variant: "neutral", en: "Cancelled", ar: "ملغي" },
+  Expired: { variant: "neutral", en: "Expired", ar: "منتهي" },
+};
+
+/** The real-API contract view: `GET /api/contracts/{bookingRequestId}` — the
+ *  route key is the booking-request id, not a contract id. Same shell and
+ *  card structure as the seeded detail below; only the fields the backend
+ *  sends are shown. */
+function ApiContractDetail({ bookingRequestId, ar }: { bookingRequestId: number; ar: boolean }) {
+  const [state, setState] = useState<{ status: "loading" | "error" | "unauthorized" | "ready"; data: CustomerContractDetails | null }>({ status: "loading", data: null });
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    getCustomerContract(bookingRequestId, { signal: ctrl.signal })
+      .then((res) => {
+        if (!ctrl.signal.aborted) setState({ status: "ready", data: res.data ?? {} });
+      })
+      .catch((err) => {
+        if (ctrl.signal.aborted || isApiAbortError(err)) return;
+        setState({
+          status: isApiHttpError(err) && (err.status === 401 || err.code === "B2C.Unauthorized") ? "unauthorized" : "error",
+          data: null,
+        });
+      });
+    return () => ctrl.abort();
+  }, [bookingRequestId, tick]);
+
+  const backHref = "/b2c/account?tab=contracts";
+  const cardCls = "mk-surface mk-card rounded-lg p-4";
+  const c = state.data;
+  const status = cStr(c, "status");
+  const badge = (status ? API_CONTRACT_BADGE[status] : undefined) ?? { variant: "neutral" as const, en: status || "—", ar: status || "—" };
+  const titleEn = cStr(c, "vehicleNameEn", "vehicleTitleEn", "vehicleTitle", "carNameEn", "title", "nameEn");
+  const titleAr = cStr(c, "vehicleNameAr", "vehicleTitleAr", "titleAr", "carNameAr", "nameAr");
+  const officeEn = cStr(c, "officeNameEn", "branchNameEn", "officeName", "branchName");
+  const officeAr = cStr(c, "officeNameAr", "branchNameAr");
+  const pickupAt = cStr(c, "pickupAt", "pickupDate", "pickupOn", "startDate", "from");
+  const returnAt = cStr(c, "returnAt", "returnDate", "returnOn", "endDate", "to");
+  const days = cNum(c, "days", "billedDays", "rentalDays");
+  const dailyRate = cNum(c, "dailyRate", "rentPerDay", "dayRate");
+  const total = cNum(c, "totalAmount", "total", "amount");
+  const vat = cNum(c, "vatAmount", "vat");
+  const currency = cStr(c, "currency") ?? "SAR";
+  const ref = cStr(c, "contractNumber", "reference", "referenceNumber", "contractRef");
+  const tenantId = cNum(c, "tenantId");
+  const vehicleId = cNum(c, "vehicleId");
+  const vehicleHref = tenantId != null && vehicleId != null ? `/b2c/cars/vehicle/${tenantId}-${vehicleId}` : undefined;
+
+  return (
+    <div className="mk-b2b-page mk-glow-page isolate flex min-h-screen flex-col bg-mk-bg">
+      <LandingHeader standalone />
+      <div aria-hidden="true" className="mk-page-glow pointer-events-none fixed inset-x-0 top-0 -z-10" />
+      <main className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 pb-16 pt-24 md:px-6 xl:pt-28">
+        <div className="flex items-start gap-3">
+          <BackButton href={backHref} ar={ar} label={T("Back to contracts", "العودة إلى العقود", ar)} />
+          <div className="min-w-0">
+            <h1 className="mk-h2-responsive max-sm:!text-[length:var(--fs-h4)] max-sm:!leading-[var(--lh-h4)] text-pretty text-mk-ink-900">
+              {titleEn || titleAr ? T(titleEn ?? titleAr!, titleAr ?? titleEn!, ar) : T(`Contract #${bookingRequestId}`, `العقد #${bookingRequestId}`, ar)}
+            </h1>
+            <div className="mk-body-sm mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-mk-ink-600">
+              {state.status === "ready" && (
+                <Badge variant={badge.variant}>{T(badge.en, badge.ar, ar)}</Badge>
+              )}
+              <span>
+                {T("Request", "طلب", ar)} <bdi dir="ltr" className="font-mono">#{bookingRequestId}</bdi>
+                {ref ? <> · {T("Contract", "عقد", ar)} <bdi dir="ltr" className="font-mono">{ref}</bdi></> : null}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {state.status === "loading" ? (
+          <div className="flex items-center justify-center gap-2 py-16 text-mk-ink-500">
+            <LoaderCircle size={18} className="animate-spin text-mk-blue-600" aria-hidden="true" />
+            <span className="mk-body-sm">{T("Loading the contract…", "جارٍ تحميل العقد…", ar)}</span>
+          </div>
+        ) : state.status === "unauthorized" ? (
+          <Card hover={false} className="!border-transparent !p-0">
+            <EmptyState
+              icon={FileText}
+              tone="blue"
+              title={T("Sign in to view this contract", "سجّل الدخول لعرض هذا العقد", ar)}
+              action={
+                <Link href={`/b2c/login?next=${encodeURIComponent(`/b2c/contracts/${bookingRequestId}`)}`}>
+                  <Button variant="secondary" size="sm">{T("Sign in", "تسجيل الدخول", ar)}</Button>
+                </Link>
+              }
+            />
+          </Card>
+        ) : state.status === "error" ? (
+          <Card hover={false} className="!border-transparent !p-0">
+            <EmptyState
+              icon={AlertTriangle}
+              tone="danger"
+              title={T("This contract couldn't be loaded", "تعذّر تحميل هذا العقد", ar)}
+              action={
+                <div className="flex items-center gap-2">
+                  <Button variant="secondary" size="sm" onClick={() => { setState({ status: "loading", data: null }); setTick((t) => t + 1); }}>
+                    {T("Try again", "حاول مجدداً", ar)}
+                  </Button>
+                  <Link href={backHref}>
+                    <Button variant="secondary" size="sm">{T("Back to contracts", "العودة إلى العقود", ar)}</Button>
+                  </Link>
+                </div>
+              }
+            />
+          </Card>
+        ) : (
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+            <div className="flex flex-col gap-4">
+              <section className={cardCls}>
+                <h2 className="mk-card-title mb-6 flex items-center gap-2 text-mk-ink-900">
+                  <CalendarDays size={18} className="text-mk-ink-500" aria-hidden="true" />
+                  {T("Trip", "الرحلة", ar)}
+                </h2>
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
+                  <div>
+                    <dt className="mk-caption text-mk-ink-500">{T("Pick-up", "الاستلام", ar)}</dt>
+                    <dd className="mk-body-sm text-mk-ink-900">{pickupAt?.slice(0, 10) ?? "—"}</dd>
+                  </div>
+                  <div>
+                    <dt className="mk-caption text-mk-ink-500">{T("Return", "الإرجاع", ar)}</dt>
+                    <dd className="mk-body-sm text-mk-ink-900">{returnAt?.slice(0, 10) ?? "—"}</dd>
+                  </div>
+                  {days != null && (
+                    <div>
+                      <dt className="mk-caption text-mk-ink-500">{T("Duration", "المدة", ar)}</dt>
+                      <dd className="mk-body-sm text-mk-ink-900">{T(`${days} days`, `${days} أيام`, ar)}</dd>
+                    </div>
+                  )}
+                  {dailyRate != null && (
+                    <div>
+                      <dt className="mk-caption text-mk-ink-500">{T("Daily rate", "سعر اليوم", ar)}</dt>
+                      <dd className="mk-body-sm text-mk-ink-900"><bdi dir="ltr">{dailyRate.toLocaleString("en-US")} {currency}</bdi></dd>
+                    </div>
+                  )}
+                </dl>
+              </section>
+              {(officeEn || officeAr || vehicleHref) && (
+                <section className={cardCls}>
+                  <h2 className="mk-card-title mb-4 flex items-center gap-2 text-mk-ink-900">
+                    <Car size={18} className="text-mk-ink-500" aria-hidden="true" />
+                    {T("Office & vehicle", "المكتب والمركبة", ar)}
+                  </h2>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    {officeEn || officeAr ? (
+                      <p className="mk-body-sm m-0 text-mk-ink-900">{T(officeEn ?? officeAr!, officeAr ?? officeEn!, ar)}</p>
+                    ) : <span />}
+                    {vehicleHref && (
+                      <Link href={vehicleHref} className="mk-caption font-medium text-mk-blue-600 no-underline hover:underline">
+                        {T("View the vehicle", "عرض المركبة", ar)}
+                      </Link>
+                    )}
+                  </div>
+                </section>
+              )}
+            </div>
+            <section className={cardCls}>
+              <h2 className="mk-card-title mb-4 flex items-center gap-2 text-mk-ink-900">
+                <Wallet size={18} className="text-mk-ink-500" aria-hidden="true" />
+                {T("Amount", "المبلغ", ar)}
+              </h2>
+              {total != null ? (
+                <dl className="grid gap-y-3">
+                  <div className="flex items-center justify-between">
+                    <dt className="mk-caption text-mk-ink-500">{T("Total", "الإجمالي", ar)}</dt>
+                    <dd className="mk-label text-mk-ink-900"><bdi dir="ltr">{total.toLocaleString("en-US")} {currency}</bdi></dd>
+                  </div>
+                  {vat != null && (
+                    <div className="flex items-center justify-between">
+                      <dt className="mk-caption text-mk-ink-500">{T("VAT", "الضريبة", ar)}</dt>
+                      <dd className="mk-body-sm text-mk-ink-900"><bdi dir="ltr">{vat.toLocaleString("en-US")} {currency}</bdi></dd>
+                    </div>
+                  )}
+                </dl>
+              ) : (
+                <p className="mk-body-sm m-0 text-mk-ink-500">{T("No amount reported yet.", "لا يوجد مبلغ بعد.", ar)}</p>
+              )}
+            </section>
+          </div>
+        )}
+      </main>
+      <Footer homeHref="/b2c" />
+    </div>
+  );
+}
 
 /** One contract of the customer, opened from the Contracts tab of the profile: its status, trip, price and the branch, with the
  *  contract itself (when the branch has issued it) and the car's page. */
@@ -43,6 +257,15 @@ export default function B2CContractPage() {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+
+  /* A numeric id is a booking-request id → the real API contract view
+   * (GET /api/contracts/{bookingRequestId}). Anything else is a seeded/mock
+   * contract key and keeps the existing rendering below. */
+  const bookingRequestId =
+    /^\d+$/.test(contractId) && Number(contractId) >= 1 ? Number(contractId) : null;
+  if (bookingRequestId != null) {
+    return <ApiContractDetail bookingRequestId={bookingRequestId} ar={ar} />;
+  }
 
   const h = contracts.find((c) => c.id === contractId);
   const req = h?.ref ? requests.find((q) => q.ref === h.ref) : undefined;
