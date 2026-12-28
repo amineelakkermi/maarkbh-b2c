@@ -84,15 +84,30 @@ function ApiContractDetail({ bookingRequestId, ar }: { bookingRequestId: number;
   const backHref = "/b2c/account?tab=contracts";
   const cardCls = "mk-surface mk-card rounded-lg p-4";
   const c = state.data;
+  /* `status` is a backend enum number (e.g. 3) — its vocabulary isn't
+   * published, so no badge is fabricated for it; a string status still maps
+   * through the known names. */
   const status = cStr(c, "status");
-  const badge = (status ? API_CONTRACT_BADGE[status] : undefined) ?? { variant: "neutral" as const, en: status || "—", ar: status || "—" };
-  const titleEn = cStr(c, "vehicleNameEn", "vehicleTitleEn", "vehicleTitle", "carNameEn", "title", "nameEn");
-  const titleAr = cStr(c, "vehicleNameAr", "vehicleTitleAr", "titleAr", "carNameAr", "nameAr");
+  const badge = status
+    ? API_CONTRACT_BADGE[status] ?? { variant: "neutral" as const, en: status, ar: status }
+    : undefined;
+  /* Vehicle label: a single name field when one exists, else the make +
+   * model + year the contract carries. */
+  const titleEn =
+    cStr(c, "vehicleNameEn", "vehicleTitleEn", "vehicleTitle", "carNameEn", "title", "nameEn") ??
+    ([cStr(c, "makeNameEn"), cStr(c, "modelNameEn"), cNum(c, "year")].filter(Boolean).join(" ") || undefined);
+  const titleAr =
+    cStr(c, "vehicleNameAr", "vehicleTitleAr", "titleAr", "carNameAr", "nameAr") ??
+    ([cStr(c, "makeNameAr"), cStr(c, "modelNameAr"), cNum(c, "year")].filter(Boolean).join(" ") || undefined);
   const officeEn = cStr(c, "officeNameEn", "branchNameEn", "officeName", "branchName");
   const officeAr = cStr(c, "officeNameAr", "branchNameAr");
-  const pickupAt = cStr(c, "pickupAt", "pickupDate", "pickupOn", "startDate", "from");
-  const returnAt = cStr(c, "returnAt", "returnDate", "returnOn", "endDate", "to");
-  const days = cNum(c, "days", "billedDays", "rentalDays");
+  const pickupAt = cStr(c, "startAt", "pickupAt", "pickupDate", "pickupOn", "startDate", "from");
+  const returnAt = cStr(c, "endAt", "returnAt", "returnDate", "returnOn", "endDate", "to");
+  const days =
+    cNum(c, "days", "billedDays", "rentalDays") ??
+    (pickupAt && returnAt
+      ? Math.max(1, Math.round((Date.parse(returnAt) - Date.parse(pickupAt)) / 864e5) || 0) || undefined
+      : undefined);
   const dailyRate = cNum(c, "dailyRate", "rentPerDay", "dayRate");
   const total = cNum(c, "totalAmount", "total", "amount");
   const vat = cNum(c, "vatAmount", "vat");
@@ -114,7 +129,7 @@ function ApiContractDetail({ bookingRequestId, ar }: { bookingRequestId: number;
               {titleEn || titleAr ? T(titleEn ?? titleAr!, titleAr ?? titleEn!, ar) : T(`Contract #${bookingRequestId}`, `العقد #${bookingRequestId}`, ar)}
             </h1>
             <div className="mk-body-sm mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-mk-ink-600">
-              {state.status === "ready" && (
+              {state.status === "ready" && badge && (
                 <Badge variant={badge.variant}>{T(badge.en, badge.ar, ar)}</Badge>
               )}
               <span>

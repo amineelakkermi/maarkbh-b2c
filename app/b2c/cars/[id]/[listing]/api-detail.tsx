@@ -596,11 +596,15 @@ export function ApiVehicleDetail({
    * valid request id plus that status, and the create call only ever fires
    * from the button. The start-payment response must carry our payment id
    * and a valid https checkoutUrl; both are validated before the browser is
-   * sent to the hosted Moyasar page. */
+   * sent to the hosted Moyasar page. `holdsUntil` is the backend's payment
+   * deadline: once it passes the car is released (status may lag at
+   * "Approved"), so a spent hold (=== 0) is not payable — while a missing
+   * one stays payable and the backend enforces. */
   const payable =
     tracked?.status === "Approved" &&
     Number.isInteger(tracked?.id) &&
-    (tracked?.id ?? 0) >= 1;
+    (tracked?.id ?? 0) >= 1 &&
+    holdMsLeft !== 0;
 
   async function payNow() {
     const id = tracked?.id;
@@ -670,7 +674,12 @@ export function ApiVehicleDetail({
       </section>
 
       <main className="relative z-10 mx-auto w-full max-w-7xl px-4 pb-8 pt-4 md:px-6 md:pt-4 lg:pb-16">
-        {notForDates && (
+        {/* Hidden when the visitor owns a live request on this listing —
+            their own hold is what makes the dates unavailable, and the
+            lifecycle card (pay/track) already says what to do next. A
+            foreign requestId never hydrates `tracked`, so the warning
+            still shows for everyone else. */}
+        {notForDates && !(tracked != null && !terminal) && (
           <AlertBanner
             kind="warning"
             variant="tonal"
@@ -841,18 +850,22 @@ export function ApiVehicleDetail({
                       </p>
                       <p className="mk-caption mt-1 text-mk-ink-500">
                         {holdMsLeft != null
-                          ? T(`The car is held ~${Math.ceil(holdMsLeft / 60000)} min — pay now to confirm the booking.`, `السيارة محجوزة ~${Math.ceil(holdMsLeft / 60000)} دقيقة — ادفع الآن لتأكيد الحجز.`, ar)
+                          ? holdMsLeft > 0
+                            ? T(`The car is held ~${Math.ceil(holdMsLeft / 60000)} min — pay now to confirm the booking.`, `السيارة محجوزة ~${Math.ceil(holdMsLeft / 60000)} دقيقة — ادفع الآن لتأكيد الحجز.`, ar)
+                            : T("The payment window has ended — the car was released.", "انتهت مهلة الدفع — وأُفرجت المركبة.", ar)
                           : T("Approved — pay now to confirm the booking.", "تمت الموافقة — ادفع الآن لتأكيد الحجز.", ar)}
                       </p>
                       {/* Payment: manual create only, gated on the documented
                           payable state; the browser then leaves for the
-                          hosted checkout. */}
+                          hosted checkout. No button once the hold is spent —
+                          the window is over and the next poll may flip the
+                          status to Expired. */}
                       {payState === "redirecting" ? (
                         <p className="mk-body-sm mt-3 flex items-center gap-2 font-semibold text-mk-ink-900">
                           <LoaderCircle size={16} className="shrink-0 animate-spin text-mk-blue-600" aria-hidden="true" />
                           {T("Redirecting to secure payment…", "جارٍ التحويل إلى الدفع الآمن…", ar)}
                         </p>
-                      ) : (
+                      ) : holdMsLeft === 0 ? null : (
                         <div className="mt-3 flex flex-col items-start gap-2">
                           <Button size="sm" disabled={!payable || payState === "sending"} onClick={() => void payNow()}>
                             {payState === "sending" ? T("Creating payment…", "جارٍ إنشاء الدفع…", ar) : T("Pay now", "ادفع الآن", ar)}

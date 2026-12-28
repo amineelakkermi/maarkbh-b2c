@@ -1047,18 +1047,23 @@ function AccountContent() {
                        * nothing else is rendered or invented. */
                       const bookingRequestId = reqNum(c, "bookingRequestId");
                       const status = reqStr(c, "status");
-                      const badge =
-                        (status ? API_REQUEST_STATUS[status] : undefined) ?? {
-                          variant: "neutral" as const,
-                          en: status || "—",
-                          ar: status || "—",
-                        };
-                      const titleEn = reqStr(c, "vehicleNameEn", "vehicleTitleEn", "vehicleTitle", "carNameEn", "title", "nameEn");
-                      const titleAr = reqStr(c, "vehicleNameAr", "vehicleTitleAr", "titleAr", "carNameAr", "nameAr");
+                      const badge = status
+                        ? API_REQUEST_STATUS[status] ?? {
+                            variant: "neutral" as const,
+                            en: status,
+                            ar: status,
+                          }
+                        : undefined;
+                      const titleEn =
+                        reqStr(c, "vehicleNameEn", "vehicleTitleEn", "vehicleTitle", "carNameEn", "title", "nameEn") ??
+                        ([reqStr(c, "makeNameEn"), reqStr(c, "modelNameEn"), reqNum(c, "year")].filter(Boolean).join(" ") || undefined);
+                      const titleAr =
+                        reqStr(c, "vehicleNameAr", "vehicleTitleAr", "titleAr", "carNameAr", "nameAr") ??
+                        ([reqStr(c, "makeNameAr"), reqStr(c, "modelNameAr"), reqNum(c, "year")].filter(Boolean).join(" ") || undefined);
                       const officeEn = reqStr(c, "officeNameEn", "branchNameEn", "officeName", "branchName");
                       const officeAr = reqStr(c, "officeNameAr", "branchNameAr");
-                      const pickupAt = reqStr(c, "pickupAt", "pickupDate", "pickupOn", "startDate", "from");
-                      const returnAt = reqStr(c, "returnAt", "returnDate", "returnOn", "endDate", "to");
+                      const pickupAt = reqStr(c, "startAt", "pickupAt", "pickupDate", "pickupOn", "startDate", "from");
+                      const returnAt = reqStr(c, "endAt", "returnAt", "returnDate", "returnOn", "endDate", "to");
                       const total = reqNum(c, "totalAmount", "total", "amount");
                       const ref = reqStr(c, "contractNumber", "reference", "referenceNumber", "contractRef") ?? (bookingRequestId != null ? `#${bookingRequestId}` : undefined);
                       return (
@@ -1098,7 +1103,7 @@ function AccountContent() {
                               <div className="mk-caption text-mk-ink-400">—</div>
                             )
                           }
-                          status={<Badge variant={badge.variant}>{T(badge.en, badge.ar, ar)}</Badge>}
+                          status={badge ? <Badge variant={badge.variant}>{T(badge.en, badge.ar, ar)}</Badge> : undefined}
                         />
                       );
                     })}
